@@ -4,21 +4,45 @@ using System.Text.RegularExpressions;
 
 namespace LastTeacher;
 
-public sealed record Patch(string Commit, string Published, string[] Portuguese, string[] English);
+public sealed record Patch(string Commit, string Published, string[] Portuguese, string[] English,
+    string? GameVersion = null, bool? GameChanged = null);
+public sealed record LauncherPatch(string Version, string Published, string[] Portuguese, string[] English);
 public sealed record Block(string Sha256, int Size, int CompressedSize)
 {
     public string Asset => $"block-{Sha256}.br";
 }
 public sealed record GameFile(string Path, long Size, string Sha256, Block[] Blocks);
 public sealed record Release(int Schema, string Channel, long Number, string EntryPoint, Patch Notes,
-    Patch[] History, GameFile[] Files)
+    Patch[] History, GameFile[] Files, LauncherPatch[]? LauncherHistory = null)
 {
     public const int BlockSize = 4 * 1024 * 1024;
     public const string ManifestAsset = "game-win-x64.json";
     public const string GameExecutable = "The Last Teacher.exe";
 
     public string Tag => $"game-{Channel}-{Number}-{Notes.Commit[..12]}";
-    public string DisplayVersion => $"#{Number} · {Notes.Commit[..8]}";
+    public const string InitialGameVersion = "1.0.0";
+    private const string LegacyGameRelease = "86f2d6ae520e777465814c873a7e3a87178c9b5f";
+    private const string LegacyLauncherRelease = "d34b4145c658f43bcd16541c97f3157b3733b439";
+
+    public string GameVersion => Notes.GameVersion ?? InitialGameVersion;
+
+    public bool OffersGameUpdateAfter(Release installed) =>
+        Number > installed.Number && (Notes.GameVersion is null || GameVersion != installed.GameVersion);
+
+    public IEnumerable<Patch> GamePatches()
+    {
+        foreach (Patch patch in new[] { Notes }.Concat(History))
+        {
+            if (patch.GameChanged == false || patch.Commit == LegacyLauncherRelease)
+                continue;
+            if (patch.Commit == LegacyGameRelease && patch.Portuguese.Length > 1 && patch.English.Length > 1)
+            {
+                yield return patch with { Portuguese = patch.Portuguese[1..], English = patch.English[1..] };
+                continue;
+            }
+            yield return patch;
+        }
+    }
 
     public void Validate(string channel)
     {
@@ -30,6 +54,8 @@ public sealed record Release(int Schema, string Channel, long Number, string Ent
         ValidatePatch(Notes);
         foreach (Patch patch in History)
             ValidatePatch(patch);
+        if (LauncherHistory is not null)
+            ValidateLauncherNotes(LauncherHistory);
 
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -74,9 +100,22 @@ public sealed record Release(int Schema, string Channel, long Number, string Ent
     private static void ValidatePatch(Patch patch)
     {
         if (!IsHash(patch.Commit, 40) || !DateTimeOffset.TryParse(patch.Published, out _)
-            || !ValidNotes(patch.Portuguese) || !ValidNotes(patch.English))
+            || !ValidNotes(patch.Portuguese) || !ValidNotes(patch.English)
+            || (patch.GameVersion is not null && !IsVersion(patch.GameVersion)))
             throw new InvalidDataException("Invalid release notes.");
     }
+
+    public static void ValidateLauncherNotes(LauncherPatch[] patches)
+    {
+        if (patches.Length > 12 || patches.Select(patch => patch.Version).Distinct().Count() != patches.Length
+            || patches.Any(patch => !IsVersion(patch.Version) || !DateTimeOffset.TryParse(patch.Published, out _)
+                || !ValidNotes(patch.Portuguese) || !ValidNotes(patch.English)))
+            throw new InvalidDataException("Invalid launcher release notes.");
+    }
+
+    private static bool IsVersion(string value) =>
+        value.Length <= 24 && Version.TryParse(value, out Version? version) && version.Build >= 0
+        && version.Revision < 0 && version.ToString(3) == value;
 
     private static bool ValidNotes(string[] notes) =>
         notes.Length is > 0 and <= 30 && notes.All(note => !string.IsNullOrWhiteSpace(note) && note.Length <= 480);

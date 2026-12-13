@@ -1,12 +1,12 @@
 param(
   [string]$Output,
   [string]$Compiler,
-  [string]$Version = '1.0.0',
   [string]$PublicKey,
   [switch]$LocalTest
 )
 $ErrorActionPreference = 'Stop'
 $launcher = Split-Path -Parent $PSScriptRoot
+$version = (Get-Content -Raw -LiteralPath (Join-Path $launcher 'launcher-version.txt')).Trim()
 if (-not $Output) { $Output = Join-Path $launcher 'artifacts\installer' }
 $Output = [IO.Path]::GetFullPath($Output)
 $publish = Join-Path $Output 'publish'
@@ -28,7 +28,7 @@ if (-not $Compiler) {
   ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
 }
 if (-not $Compiler) { throw 'Install Inno Setup 6 or specify -Compiler.' }
-$compilerArgs = @("/DPublishDir=$publish", "/DOutputPath=$Output", "/DLauncherVersion=$Version")
+$compilerArgs = @("/DPublishDir=$publish", "/DOutputPath=$Output", "/DLauncherVersion=$version")
 if ($LocalTest) { $compilerArgs += '/DLocalTest' }
 & $Compiler @compilerArgs (Join-Path $launcher 'installer\Setup.iss')
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

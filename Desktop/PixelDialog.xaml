@@ -1,0 +1,27 @@
+<Window x:Class="LastTeacher.Desktop.PixelDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:chrome="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        WindowStyle="None" ResizeMode="NoResize" SizeToContent="Height"
+        Background="{StaticResource Shell}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <chrome:WindowChrome.WindowChrome>
+    <chrome:WindowChrome CaptionHeight="40" GlassFrameThickness="0" CornerRadius="0" ResizeBorderThickness="0"/>
+  </chrome:WindowChrome.WindowChrome>
+  <Border BorderBrush="#5B7899" BorderThickness="2" Background="{StaticResource Panel}">
+    <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Border Background="{StaticResource Inset}" BorderBrush="{StaticResource Edge}" BorderThickness="0,0,0,2">
+        <DockPanel Margin="12,0" LastChildFill="False">
+          <Image Source="Media/logo.png" Width="59" Height="30" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+          <Button x:Name="PixelClose" DockPanel.Dock="Right" Click="CloseClicked" Style="{StaticResource ChromeButton}"
+                  Padding="0" Margin="0" VerticalAlignment="Center" AutomationProperties.AutomationId="DialogClose"
+                  chrome:WindowChrome.IsHitTestVisibleInChrome="True">
+            <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="{StaticResource Ink}" StrokeThickness="2" Width="12" Height="12"/>
+          </Button>
+        </DockPanel>
+      </Border>
+      <StackPanel x:Name="DialogBody" Grid.Row="1" Margin="22,18,22,22"/>
+    </Grid>
+  </Border>
+</Window>

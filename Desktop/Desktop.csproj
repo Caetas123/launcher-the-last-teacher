@@ -4,6 +4,7 @@
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <AssemblyName>The Last Teacher Launcher</AssemblyName>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../launcher-version.txt').Trim())</Version>
     <ApplicationIcon>Media/game.ico</ApplicationIcon>
     <StartupObject>LastTeacher.Desktop.Program</StartupObject>
     <LauncherPublicKey Condition="'$(LauncherPublicKey)' == ''">release-public.pem</LauncherPublicKey>
@@ -12,6 +13,10 @@
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
     <Resource Include="Media/*.png" />
+    <Resource Include="../../Assets/Press_Start_2P/PressStart2P-Regular.ttf" Link="Media/Fonts/PressStart2P-Regular.ttf" />
+    <Content Include="../../Assets/Press_Start_2P/OFL.txt" Link="Licenses/Press-Start-2P.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../patch-notes/launcher.json" LogicalName="LastTeacher.LauncherNotes" />
     <EmbeddedResource Include="$(LauncherPublicKey)" LogicalName="LastTeacher.ReleasePublicKey" />
   </ItemGroup>
 </Project>

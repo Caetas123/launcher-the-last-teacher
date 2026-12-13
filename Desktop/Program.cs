@@ -40,6 +40,10 @@ internal static class Program
             catch (AbandonedMutexException) { }
 
             var app = new Application();
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/PixelTheme.xaml")
+            });
             var profile = new Profile(config, channel);
             using var feed = new ReleaseFeed(localFeed);
             var window = new MainWindow(profile, feed, args.Contains("--direct", StringComparer.Ordinal));

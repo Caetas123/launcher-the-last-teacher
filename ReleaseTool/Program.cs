@@ -17,11 +17,16 @@ try
             break;
         case ["verify", string envelope, string verifyKey, string verifyChannel]:
             Release release = SignedRelease.Verify(File.ReadAllBytes(envelope), File.ReadAllText(verifyKey), verifyChannel);
-            Console.WriteLine(JsonSerializer.Serialize(new { release.Number, release.Tag, release.Notes.Commit }, SignedRelease.Json));
+            Console.WriteLine(JsonSerializer.Serialize(
+                new { release.Number, release.Tag, release.Notes.Commit, release.GameVersion }, SignedRelease.Json));
             break;
         case ["pack", string build, string output, string channel, string number, string commit,
-                string notes, string key, string previous]:
-            Pack(build, output, channel, long.Parse(number, CultureInfo.InvariantCulture), commit, notes, key, previous);
+                string notes, string key, string previous, .. var display]:
+            if (display.Length is not (0 or 3))
+                throw new ArgumentException("Specify GAME_VERSION, GAME_CHANGED and LAUNCHER_NOTES together.");
+            Pack(build, output, channel, long.Parse(number, CultureInfo.InvariantCulture), commit, notes, key, previous,
+                display.Length == 3 ? display[0] : null, display.Length == 3 ? bool.Parse(display[1]) : null,
+                display.Length == 3 ? display[2] : null);
             break;
         default:
             throw new ArgumentException("Commands: keygen PUBLIC PRIVATE | verify MANIFEST PUBLIC CHANNEL | pack BUILD OUTPUT CHANNEL NUMBER COMMIT NOTES PUBLIC PREVIOUS_OR_DASH");
@@ -42,7 +47,7 @@ static void WriteNew(string path, string content)
 }
 
 static void Pack(string build, string output, string channel, long number, string commit, string notesPath,
-    string publicKeyPath, string previous)
+    string publicKeyPath, string previous, string? gameVersion, bool? gameChanged, string? launcherNotesPath)
 {
     string privatePem = Environment.GetEnvironmentVariable("TLT_RELEASE_PRIVATE_KEY")
         ?? throw new InvalidOperationException("Release signing secret is missing.");
@@ -64,7 +69,11 @@ static void Pack(string build, string output, string channel, long number, strin
     using JsonDocument notes = JsonDocument.Parse(File.ReadAllText(notesPath));
     string[] ReadNotes(string language) => notes.RootElement.GetProperty(language).EnumerateArray()
         .Select(value => value.GetString() ?? "").ToArray();
-    Patch current = new(commit, DateTimeOffset.UtcNow.ToString("O"), ReadNotes("pt-BR"), ReadNotes("en"));
+    Patch current = new(commit, DateTimeOffset.UtcNow.ToString("O"), ReadNotes("pt-BR"), ReadNotes("en"),
+        gameVersion, gameChanged);
+    LauncherPatch[]? launcherNotes = launcherNotesPath is null ? null
+        : JsonSerializer.Deserialize<LauncherPatch[]>(File.ReadAllText(launcherNotesPath), SignedRelease.Json)
+          ?? throw new InvalidDataException("Missing launcher patch notes.");
     Patch[] history = [];
     if (previous != "-")
     {
@@ -106,7 +115,7 @@ static void Pack(string build, string output, string channel, long number, strin
         gameFiles.Add(new GameFile(relative, input.Length, Convert.ToHexStringLower(fullHash.GetHashAndReset()), [.. blocks]));
     }
 
-    Release manifest = new(1, channel, number, Release.GameExecutable, current, history, [.. gameFiles]);
+    Release manifest = new(1, channel, number, Release.GameExecutable, current, history, [.. gameFiles], launcherNotes);
     byte[] signed = SignedRelease.Sign(manifest, key);
     SignedRelease.Verify(signed, publicPem, channel);
     File.WriteAllBytes(Path.Combine(output, Release.ManifestAsset), signed);

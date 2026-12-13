@@ -3,9 +3,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -18,6 +21,8 @@ public partial class MainWindow : Window
     private readonly Profile profile;
     private readonly ReleaseFeed feed;
     private readonly bool direct;
+    private readonly LauncherPatch[] bundledLauncherNotes = ReadLauncherNotes();
+    private static readonly string LauncherVersion = Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
     private readonly DispatcherTimer animation = new() { Interval = TimeSpan.FromMilliseconds(126) };
     private readonly List<BitmapImage> frames = [];
     private InstalledGame? current;
@@ -65,9 +70,9 @@ public partial class MainWindow : Window
 
             if (UpdateAvailable)
             {
-                int choice = Ask(T("Atualização disponível", "Update available"),
-                    T($"A versão {available!.DisplayVersion} está disponível. O que deseja fazer?",
-                        $"Version {available!.DisplayVersion} is available. What would you like to do?"),
+                int choice = Ask(T("Atualização do jogo", "Game update"),
+                    T($"Jogo instalado {current.Release.GameVersion}   →   Nova versão {available!.GameVersion}",
+                        $"Installed game {current.Release.GameVersion}   →   New version {available!.GameVersion}"),
                     T("Atualizar e jogar", "Update and play"), T("Jogar sem atualizar", "Play without updating"),
                     T("Cancelar", "Cancel"));
                 if (choice == 0)
@@ -120,18 +125,27 @@ public partial class MainWindow : Window
 
     private void SetLabels()
     {
+        AppVersionLabel.Text = $"Launcher {LauncherVersion}";
+        System.Windows.Automation.AutomationProperties.SetName(MinimizeButton, T("Minimizar", "Minimize"));
+        System.Windows.Automation.AutomationProperties.SetName(MaximizeButton, T("Maximizar ou restaurar", "Maximize or restore"));
+        System.Windows.Automation.AutomationProperties.SetName(CloseButton, T("Fechar", "Close"));
         SettingsButton.Content = T("Configurações", "Settings");
-        NotesHeading.Text = T("Notas da versão", "Patch notes");
+        NotesHeading.Text = T("Notas de atualização", "Patch notes");
+        GameTab.Header = T("Jogo", "Game");
+        LauncherTab.Header = "Launcher";
         PlayButton.Content = current is not null && UpdateAvailable
             ? T("Jogar sem atualizar", "Play without updating") : T("Jogar", "Play");
         UpdateButton.Content = current is null ? T("Instalar jogo", "Install game") : T("Atualizar", "Update");
+        PlayButton.Style = (Style)FindResource(UpdateAvailable || current is null ? "QuietButton" : "PrimaryButton");
+        UpdateButton.Style = (Style)(UpdateAvailable ? FindResource("PrimaryButton") : FindResource(typeof(Button)));
         CheckButton.Content = T("Verificar atualizações", "Check for updates");
         RepairButton.Content = T("Verificar e reparar", "Verify and repair");
         CancelButton.Content = T("Cancelar operação", "Cancel operation");
         RefreshMotion();
     }
 
-    private bool UpdateAvailable => available is not null && (current is null || available.Number > current.Release.Number);
+    private bool UpdateAvailable => available is not null &&
+        (current is null || available.OffersGameUpdateAfter(current.Release));
 
     private void RenderStatus(string? message = null)
     {
@@ -145,47 +159,86 @@ public partial class MainWindow : Window
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         TransferBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
 
-        string installed = T("Instalada", "Installed") + " " + (current?.Release.DisplayVersion ?? "—");
-        string published = T("Disponível", "Available") + " " + (available?.DisplayVersion ?? "—");
+        GameVersionLabel.Text = current is not null
+            ? T($"Jogo instalado  {current.Release.GameVersion}", $"Installed game  {current.Release.GameVersion}")
+            : T("Jogo ainda não instalado", "Game not installed");
         string summary = message ?? (corrupted ? T("A instalação precisa de reparo.", "The installation needs repair.")
             : offline ? T("Sem consulta ao servidor. Exibindo dados em cache, se houver.",
                 "Update check unavailable. Showing any cached release information.")
-            : UpdateAvailable ? T("Versão disponível para download.", "A release is ready to download.")
+            : UpdateAvailable ? T($"Versão {available!.GameVersion} disponível.", $"Version {available!.GameVersion} is available.")
             : current is not null ? T("O jogo está atualizado.", "The game is up to date.")
             : T("Selecione uma pasta para instalar o jogo.", "Choose a folder to install the game."));
-        Status.Text = $"{installed}   |   {published}\n{summary}";
+        Status.Text = summary;
     }
 
     private void RenderNotes()
     {
-        Notes.Children.Clear();
-        if ((available ?? current?.Release) is not Release release)
+        GameNotes.Children.Clear();
+        LauncherNotes.Children.Clear();
+        Release? release = available ?? current?.Release;
+        IEnumerable<Patch> gamePatches = release?.GamePatches() ?? [];
+        foreach (Patch patch in gamePatches)
+            AddPatch(GameNotes, patch.GameVersion ?? Release.InitialGameVersion, patch.Published,
+                profile.IsEnglish ? patch.English : patch.Portuguese);
+        if (GameNotes.Children.Count == 0)
         {
-            AddNote(T("As notas aparecem após consultar uma versão disponível.", "Patch notes appear after a release is found."), false);
-            return;
+            GameNotes.Children.Add(new TextBlock
+            {
+                Text = release is null ? T("As notas do jogo aparecem após a consulta.",
+                    "Game patch notes appear after checking for updates.")
+                    : T("Nenhuma alteração do jogo foi publicada nesta versão.", "No game changes were published in this release."),
+                Style = (Style)FindResource("SmallText")
+            });
         }
 
-        foreach (Patch patch in new[] { release.Notes }.Concat(release.History))
-        {
-            DateTimeOffset published = DateTimeOffset.Parse(patch.Published, CultureInfo.InvariantCulture);
-            var culture = CultureInfo.GetCultureInfo(profile.Settings.Language);
-            string version = published.ToLocalTime().ToString("d MMM yyyy", culture) + "  ·  " + patch.Commit[..8];
-            AddNote(version, true);
-            foreach (string text in profile.IsEnglish ? patch.English : patch.Portuguese)
-                AddNote("•  " + text, false);
-        }
+        var launcherPatches = (release?.LauncherHistory ?? []).Concat(bundledLauncherNotes)
+            .DistinctBy(patch => patch.Version).OrderByDescending(patch => Version.Parse(patch.Version));
+        foreach (LauncherPatch patch in launcherPatches)
+            AddPatch(LauncherNotes, patch.Version, patch.Published, profile.IsEnglish ? patch.English : patch.Portuguese);
     }
 
-    private void AddNote(string text, bool heading)
+    private void AddPatch(StackPanel target, string version, string date, string[] notes)
     {
-        Notes.Children.Add(new TextBlock
+        var culture = CultureInfo.GetCultureInfo(profile.Settings.Language);
+        string displayDate = DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out DateOnly day)
+            ? day.ToString("d MMM yyyy", culture)
+            : DateTimeOffset.Parse(date, CultureInfo.InvariantCulture).ToLocalTime().ToString("d MMM yyyy", culture);
+        var card = new StackPanel();
+        card.Children.Add(new TextBlock
         {
-            Text = text, TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(heading ? Color.FromRgb(255, 211, 128) : Color.FromRgb(218, 222, 239)),
-            FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal,
-            Margin = heading ? new Thickness(0, 5, 0, 8) : new Thickness(0, 0, 0, 11),
-            LineHeight = 21
+            Text = T($"Versão {version}", $"Version {version}"),
+            Style = (Style)FindResource("PixelLabel")
         });
+        card.Children.Add(new TextBlock
+        {
+            Text = displayDate, Style = (Style)FindResource("SmallText"), Margin = new Thickness(0, 4, 0, 11)
+        });
+        foreach (string text in notes)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 9) };
+            var dot = new Border { Width = 4, Height = 4, Background = (Brush)FindResource("Accent"),
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 9, 0) };
+            DockPanel.SetDock(dot, Dock.Left);
+            row.Children.Add(dot);
+            row.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20,
+                FontFamily = FontFamily, FontSize = 14, Foreground = (Brush)FindResource("Ink") });
+            card.Children.Add(row);
+        }
+        target.Children.Add(new Border
+        {
+            Background = (Brush)FindResource("Inset"), BorderBrush = (Brush)FindResource("Edge"),
+            BorderThickness = new Thickness(2), Padding = new Thickness(11, 10, 11, 3),
+            Margin = new Thickness(0, 0, 0, 8), Child = card
+        });
+    }
+
+    private static LauncherPatch[] ReadLauncherNotes()
+    {
+        using Stream source = Assembly.GetExecutingAssembly().GetManifestResourceStream("LastTeacher.LauncherNotes")!;
+        LauncherPatch[] patches = JsonSerializer.Deserialize<LauncherPatch[]>(source, SignedRelease.Json)!;
+        Release.ValidateLauncherNotes(patches);
+        return patches;
     }
 
     private void LoadCachedFeed()
@@ -446,35 +499,68 @@ public partial class MainWindow : Window
 
     private int Ask(string title, string content, params string[] buttons)
     {
-        Window dialog = NewDialog(title, 465);
-        var panel = new StackPanel { Margin = new Thickness(20) };
-        panel.Children.Add(new TextBlock { Text = content, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 19) });
-        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        PixelDialog dialog = NewDialog(title, buttons.Length == 3 ? 640 : 485);
+        StackPanel panel = dialog.DialogBody;
+        if (buttons.Length == 3)
+        {
+            var icon = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M12,1 H19 V7 H25 V13 H31 V19 H21 V31 H10 V19 H0 V13 H6 V7 H12 Z"),
+                Fill = (Brush)FindResource("Accent"), Width = 27, Height = 27, Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 13)
+            };
+            panel.Children.Add(icon);
+        }
+        var heading = PixelHeading(title);
+        heading.TextAlignment = TextAlignment.Center;
+        panel.Children.Add(heading);
+        panel.Children.Add(new TextBlock
+        {
+            Text = content, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("MutedInk"), Margin = new Thickness(0, 11, 0, 18)
+        });
+        var actions = new UniformGrid { Columns = buttons.Length, HorizontalAlignment = HorizontalAlignment.Center };
         int choice = -1;
         for (int i = 0; i < buttons.Length; i++)
         {
             int result = i;
-            var button = new Button { Content = buttons[i], IsDefault = i == 0, Margin = new Thickness(5, 2, 0, 2), Padding = new Thickness(13, 7, 13, 7) };
-            button.Click += (_, _) => { choice = result; dialog.Close(); };
+            var button = new Button
+            {
+                Content = new TextBlock { Text = buttons[i], TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+                Style = (Style)FindResource(i == 0 ? "PrimaryButton" : "QuietButton"),
+                IsDefault = i == 0, IsCancel = buttons.Length > 1 && i == buttons.Length - 1,
+                Margin = new Thickness(4, 3, 4, 0), Width = buttons.Length == 3 ? 178 : 147, MinHeight = 50,
+                Padding = new Thickness(8)
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, buttons[i]);
+            button.Click += (_, _) => { choice = result; dialog.DialogResult = true; };
             actions.Children.Add(button);
         }
         panel.Children.Add(actions);
-        dialog.Content = panel;
         asking = true;
         try { dialog.ShowDialog(); }
         finally { asking = false; }
         return choice;
     }
 
-    private Window NewDialog(string title, double width)
+    private TextBlock PixelHeading(string text) => new()
     {
-        var dialog = new Window
+        Text = text, Style = (Style)FindResource("PixelHeading")
+    };
+
+    private TextBlock PixelLabel(string text) => new()
+    {
+        Text = text, Style = (Style)FindResource("PixelLabel"), Margin = new Thickness(0, 0, 0, 6)
+    };
+
+    private PixelDialog NewDialog(string title, double width)
+    {
+        var dialog = new PixelDialog
         {
-            Title = title, Width = width, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
-            Background = new SolidColorBrush(Color.FromRgb(23, 30, 48)), Foreground = Brushes.White,
-            FontFamily = FontFamily, FontSize = 14, ShowInTaskbar = !IsVisible,
+            Title = title, Width = width, ShowInTaskbar = !IsVisible,
             WindowStartupLocation = IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen
         };
+        System.Windows.Automation.AutomationProperties.SetName(dialog.PixelClose, T("Fechar", "Close"));
         if (IsVisible)
             dialog.Owner = this;
         return dialog;
@@ -482,12 +568,17 @@ public partial class MainWindow : Window
 
     private async void SettingsClicked(object sender, RoutedEventArgs args)
     {
-        Window dialog = NewDialog(T("Configurações", "Settings"), 525);
-        var panel = new StackPanel { Margin = new Thickness(20) };
+        PixelDialog dialog = NewDialog(T("Configurações", "Settings"), 570);
+        StackPanel panel = dialog.DialogBody;
+        var heading = PixelHeading(dialog.Title);
+        heading.Margin = new Thickness(0, 0, 0, 16);
+        panel.Children.Add(heading);
+
         var language = new ComboBox { ItemsSource = new[] { "Português (Brasil)", "English" },
-            SelectedIndex = profile.IsEnglish ? 1 : 0, Margin = new Thickness(0, 5, 0, 12) };
-        var folder = new TextBox { Text = profile.Settings.GamePath, Margin = new Thickness(0, 5, 0, 9) };
-        var choose = new Button { Content = T("Procurar…", "Browse…"), Padding = new Thickness(12, 5, 12, 5) };
+            SelectedIndex = profile.IsEnglish ? 1 : 0, Margin = new Thickness(0, 0, 0, 15) };
+        var folder = new TextBox { Text = profile.Settings.GamePath, VerticalContentAlignment = VerticalAlignment.Center };
+        var choose = new Button { Content = T("Procurar", "Browse"), Style = (Style)FindResource("QuietButton"),
+            Margin = new Thickness(9, 0, 0, 0) };
         choose.Click += (_, _) =>
         {
             var picker = new OpenFolderDialog { Title = T("Escolha a pasta do jogo", "Choose the game folder") };
@@ -497,21 +588,34 @@ public partial class MainWindow : Window
                 folder.Text = picker.FolderName;
         };
         var motion = new CheckBox { Content = T("Animar a cena de combate", "Animate the fight scene"),
-            IsChecked = profile.Settings.Motion, Foreground = Brushes.White, Margin = new Thickness(0, 14, 0, 13) };
-        var save = new Button { Content = T("Salvar", "Save"), IsDefault = true, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(12, 5, 12, 5) };
-        var cancel = new Button { Content = T("Cancelar", "Cancel"), IsCancel = true, Padding = new Thickness(12, 5, 12, 5) };
+            IsChecked = profile.Settings.Motion };
+        var save = new Button { Content = T("Salvar", "Save"), IsDefault = true,
+            Style = (Style)FindResource("PrimaryButton"), MinWidth = 116, Margin = new Thickness(0, 0, 7, 0) };
+        var cancel = new Button { Content = T("Cancelar", "Cancel"), IsCancel = true,
+            Style = (Style)FindResource("QuietButton"), MinWidth = 116 };
         save.Click += (_, _) => dialog.DialogResult = true;
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(save);
         actions.Children.Add(cancel);
-        panel.Children.Add(new TextBlock { Text = T("Idioma", "Language") });
+        var languageLabel = PixelLabel(T("Idioma", "Language"));
+        System.Windows.Automation.AutomationProperties.SetLabeledBy(language, languageLabel);
+        panel.Children.Add(languageLabel);
         panel.Children.Add(language);
-        panel.Children.Add(new TextBlock { Text = T("Pasta do jogo", "Game folder") });
-        panel.Children.Add(folder);
-        panel.Children.Add(choose);
-        panel.Children.Add(motion);
+        var folderLabel = PixelLabel(T("Pasta do jogo", "Game folder"));
+        System.Windows.Automation.AutomationProperties.SetLabeledBy(folder, folderLabel);
+        panel.Children.Add(folderLabel);
+        var folderRow = new DockPanel();
+        DockPanel.SetDock(choose, Dock.Right);
+        folderRow.Children.Add(choose);
+        folderRow.Children.Add(folder);
+        panel.Children.Add(folderRow);
+        panel.Children.Add(new Border
+        {
+            Child = motion, Padding = new Thickness(11), Margin = new Thickness(0, 16, 0, 17),
+            Background = (Brush)FindResource("Inset"), BorderBrush = (Brush)FindResource("Edge"),
+            BorderThickness = new Thickness(2)
+        });
         panel.Children.Add(actions);
-        dialog.Content = panel;
         if (dialog.ShowDialog() != true)
             return;
 
@@ -550,6 +654,18 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { DisplayError(error); }
     }
+
+    private void MinimizeClicked(object sender, RoutedEventArgs args) => SystemCommands.MinimizeWindow(this);
+
+    private void MaximizeClicked(object sender, RoutedEventArgs args)
+    {
+        if (WindowState == WindowState.Maximized)
+            SystemCommands.RestoreWindow(this);
+        else
+            SystemCommands.MaximizeWindow(this);
+    }
+
+    private void CloseClicked(object sender, RoutedEventArgs args) => Close();
 
     private async void PlayClicked(object sender, RoutedEventArgs args)
     {

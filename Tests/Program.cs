@@ -33,6 +33,20 @@ try
             (Release.GameExecutable, exe), ("UnityPlayer.dll", runtime), ("The Last Teacher_Data/new", [42]));
         byte[] first = SignedRelease.Sign(a, signing);
         byte[] second = SignedRelease.Sign(b, signing);
+        Need(a.GameVersion == "1.0.0" && b.OffersGameUpdateAfter(a), "legacy build version lost compatibility");
+        LauncherPatch interfacePatch = new("1.1.0", "2026-12-12", ["Notas do launcher"], ["Launcher notes"]);
+        Release launcherOnly = b with
+        {
+            Notes = b.Notes with { GameVersion = "1.0.0", GameChanged = false },
+            History = [a.Notes],
+            LauncherHistory = [interfacePatch]
+        };
+        Release roundTrip = SignedRelease.Verify(SignedRelease.Sign(launcherOnly, signing), key, Channel);
+        Need(!roundTrip.OffersGameUpdateAfter(a), "launcher-only changes prompted a game update");
+        Need(roundTrip.GamePatches().Single().Commit == a.Notes.Commit, "launcher notes appeared in the game history");
+        Need(roundTrip.LauncherHistory?.Single().Version == "1.1.0", "launcher version was not preserved");
+        Release newGame = launcherOnly with { Notes = b.Notes with { GameVersion = "1.0.1", GameChanged = true } };
+        Need(newGame.OffersGameUpdateAfter(a), "new game version was not offered");
         using RSA unrelated = RSA.Create(2048);
         await Throws<InvalidDataException>(() =>
         {
@@ -67,7 +81,7 @@ try
         await installed.MoveToAsync(moved, null, default);
         Need(await moved.VerifyAsync(moved.Read()!, default), "migrated game invalid");
         Need(File.ReadAllText(Path.Combine(installed.Location, "player-data.txt")) == "keep", "user data changed");
-        Console.WriteLine("PASS signature, traversal, collisions, downgrade, obsolete file, migration");
+        Console.WriteLine("PASS versioned notes, launcher-only releases, signature, traversal, collisions, downgrade, obsolete file, migration");
     }
     Console.WriteLine("PASS update, repair, network failure, cancellation and recovery");
 }

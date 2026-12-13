@@ -62,10 +62,23 @@ if ($LASTEXITCODE -eq 0) {
 }
 
 $notesFile = Join-Path $source 'launcher/patch-notes/initial.json'
+$launcherNotes = Join-Path $source 'launcher/patch-notes/launcher.json'
+$projectSettings = Join-Path $source 'ProjectSettings/ProjectSettings.asset'
+$unityVersionLine = Select-String -LiteralPath $projectSettings -Pattern '^\s*bundleVersion:\s*(\d+\.\d+(?:\.\d+)?)\s*$' | Select-Object -First 1
+if (-not $unityVersionLine) { throw 'Set a numeric bundleVersion in ProjectSettings.asset.' }
+$unityVersion = [version]$unityVersionLine.Matches[0].Groups[1].Value
+$gameVersion = [version]::new($unityVersion.Major, $unityVersion.Minor, [Math]::Max($unityVersion.Build, 0))
+$gameChanged = $true
 if ($previousRelease) {
   $changed = @(Invoke-Checked git @('-C', $source, 'diff', '--name-only', $previousRelease.commit, $Commit))
+  $gameChanged = [bool]($changed -match '^(Assets/(?!Editor/|Editor\.meta$|Screenshots/)|ProjectSettings/|Packages/)')
+  $lastGameVersion = [version]$previousRelease.gameVersion
+  if (-not $gameChanged) { $gameVersion = $lastGameVersion }
+  elseif ($gameVersion -le $lastGameVersion) {
+    $gameVersion = [version]::new($lastGameVersion.Major, $lastGameVersion.Minor, $lastGameVersion.Build + 1)
+  }
   $editorial = 'launcher/patch-notes/current.json'
-  if ($changed -contains $editorial -and (Test-Path -LiteralPath (Join-Path $source $editorial))) {
+  if ($gameChanged -and $changed -contains $editorial -and (Test-Path -LiteralPath (Join-Path $source $editorial))) {
     $notesFile = Join-Path $source $editorial
   } else {
     $pt = @()
@@ -82,13 +95,14 @@ if ($previousRelease) {
       $pt += 'Configurações ou dependências do projeto foram atualizadas.'
       $en += 'Project settings or dependencies were updated.'
     }
-    if ($changed -match '^launcher/') {
-      $pt += 'O instalador, o launcher ou suas ferramentas de distribuição foram atualizados.'
-      $en += 'The installer, launcher, or its distribution tooling was updated.'
-    }
     if (-not $pt.Count) {
-      $pt += 'Nova compilação da branch main. Nenhuma mudança de jogo foi destacada.'
-      $en += 'New build from main. No gameplay changes were highlighted.'
+      if ($gameChanged) {
+        $pt += 'Os arquivos do jogo foram atualizados.'
+        $en += 'The game files were updated.'
+      } else {
+        $pt += 'Esta publicação mantém a versão do jogo.'
+        $en += 'This release keeps the existing game version.'
+      }
     }
     $notesFile = Join-Path $Staging 'notes.json'
     @{ 'pt-BR' = $pt; en = $en } | ConvertTo-Json | Set-Content -LiteralPath $notesFile -Encoding utf8
@@ -99,7 +113,7 @@ $signed = Join-Path $package $manifest
 if (-not (Test-Path -LiteralPath $signed)) {
   $pendingPackage = Join-Path $Staging ('packing-' + [Guid]::NewGuid().ToString('N'))
   Invoke-Checked dotnet @($toolDll, 'pack', $Player, $pendingPackage, 'stable', "$Number", $Commit,
-      $notesFile, $publicKey, $previousArg)
+      $notesFile, $publicKey, $previousArg, $gameVersion.ToString(3), $gameChanged.ToString(), $launcherNotes)
   Move-Item -LiteralPath $pendingPackage -Destination $package
 }
 $identity = Invoke-Checked dotnet @($toolDll, 'verify', $signed, $publicKey, 'stable') | ConvertFrom-Json
@@ -116,10 +130,21 @@ $installerSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $Installer).Hash.To
 $notes = Join-Path $Staging 'release.md'
 @(
     '## Português (Brasil)'
+    "### Jogo $($releaseBody.notes.gameVersion)"
     $releaseBody.notes.portuguese | ForEach-Object { "- $_" }
+    $launcherPatch = $releaseBody.launcherHistory | Select-Object -First 1
+    if ($launcherPatch) {
+      "### Launcher $($launcherPatch.version)"
+      $launcherPatch.portuguese | ForEach-Object { "- $_" }
+    }
     ''
     '## English'
+    "### Game $($releaseBody.notes.gameVersion)"
     $releaseBody.notes.english | ForEach-Object { "- $_" }
+    if ($launcherPatch) {
+      "### Launcher $($launcherPatch.version)"
+      $launcherPatch.english | ForEach-Object { "- $_" }
+    }
     ''
     "Commit do jogo / Game commit: $Commit"
     ''

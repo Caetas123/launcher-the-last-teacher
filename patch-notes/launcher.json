@@ -1,0 +1,36 @@
+[
+  {
+    "version": "1.1.0",
+    "published": "2026-12-12",
+    "portuguese": [
+      "O jogo e o launcher agora têm versões próprias e abas separadas para suas notas.",
+      "O cabeçalho, as configurações e a escolha antes de jogar foram refeitos com a identidade visual em pixel art."
+    ],
+    "english": [
+      "The game and launcher now have their own versions and separate patch notes tabs.",
+      "The header, settings, and update prompt were redesigned to match the game's pixel art."
+    ]
+  },
+  {
+    "version": "1.0.5",
+    "published": "2026-12-12",
+    "portuguese": [
+      "O instalador passou a exibir a versão do launcher.",
+      "A publicação passou a aguardar a confirmação do rascunho no GitHub."
+    ],
+    "english": [
+      "The installer started displaying the launcher version.",
+      "Publishing started waiting for GitHub to confirm the release draft."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "published": "2026-12-12",
+    "portuguese": [
+      "Primeiro launcher para Windows com instalação, atualizações incrementais e reparo."
+    ],
+    "english": [
+      "First Windows launcher with installation, incremental updates, and file repair."
+    ]
+  }
+]
