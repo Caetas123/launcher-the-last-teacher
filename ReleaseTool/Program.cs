@@ -20,6 +20,14 @@ try
             Console.WriteLine(JsonSerializer.Serialize(
                 new { release.Number, release.Tag, release.Notes.Commit, release.GameVersion }, SignedRelease.Json));
             break;
+        case ["restore-player", string publishedManifest, string restoreKey, string restorePath]:
+            using (var feed = new ReleaseFeed())
+            {
+                var game = new GameInstallation(restorePath, File.ReadAllText(restoreKey), "stable");
+                await game.ApplyAsync(File.ReadAllBytes(publishedManifest), feed, null, CancellationToken.None);
+                Console.WriteLine((game.Read() ?? throw new InvalidOperationException("The restored player is missing.")).Directory);
+            }
+            break;
         case ["pack", string build, string output, string channel, string number, string commit,
                 string notes, string key, string previous, .. var display]:
             if (display.Length is not (0 or 3))
@@ -29,7 +37,7 @@ try
                 display.Length == 3 ? display[2] : null);
             break;
         default:
-            throw new ArgumentException("Commands: keygen PUBLIC PRIVATE | verify MANIFEST PUBLIC CHANNEL | pack BUILD OUTPUT CHANNEL NUMBER COMMIT NOTES PUBLIC PREVIOUS_OR_DASH");
+            throw new ArgumentException("Commands: keygen PUBLIC PRIVATE | verify MANIFEST PUBLIC CHANNEL | restore-player MANIFEST PUBLIC DESTINATION | pack BUILD OUTPUT CHANNEL NUMBER COMMIT NOTES PUBLIC PREVIOUS_OR_DASH");
     }
 }
 catch (Exception error)

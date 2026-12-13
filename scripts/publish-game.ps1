@@ -1,5 +1,7 @@
+[CmdletBinding(DefaultParameterSetName = 'Build')]
 param(
-  [Parameter(Mandatory)][string]$Player,
+  [Parameter(Mandatory, ParameterSetName = 'Build')][string]$Player,
+  [Parameter(Mandatory, ParameterSetName = 'Reuse')][switch]$ReusePublishedPlayer,
   [Parameter(Mandatory)][string]$Installer,
   [Parameter(Mandatory)][string]$Commit,
   [Parameter(Mandatory)][long]$Number,
@@ -110,7 +112,16 @@ if ($previousRelease) {
 }
 
 $signed = Join-Path $package $manifest
+if ($ReusePublishedPlayer) {
+  if (-not $previousRelease) { throw 'An initial Unity build is required before reusing a published player.' }
+  git -C $source diff --quiet $previousRelease.commit $Commit -- Assets Packages ProjectSettings
+  if ($LASTEXITCODE -ne 0) { throw 'A hosted Unity build is required because the published player cannot be matched to the current Unity project inputs.' }
+}
 if (-not (Test-Path -LiteralPath $signed)) {
+  if ($ReusePublishedPlayer) {
+    $restore = Join-Path $Staging 'restored-player'
+    $Player = Invoke-Checked dotnet @($toolDll, 'restore-player', $previous, $publicKey, $restore)
+  }
   $pendingPackage = Join-Path $Staging ('packing-' + [Guid]::NewGuid().ToString('N'))
   Invoke-Checked dotnet @($toolDll, 'pack', $Player, $pendingPackage, 'stable', "$Number", $Commit,
       $notesFile, $publicKey, $previousArg, $gameVersion.ToString(3), $gameChanged.ToString(), $launcherNotes)
