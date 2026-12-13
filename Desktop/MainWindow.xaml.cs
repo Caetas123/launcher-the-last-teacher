@@ -659,7 +659,7 @@ public partial class MainWindow : Window
         };
         var repair = new Button
         {
-            Content = T("Verificar e reparar", "Verify and repair"),
+            Content = T("Verificar e reparar arquivos", "Verify and repair files"),
             Style = (Style)FindResource("QuietButton"),
             IsEnabled = current is not null,
             Margin = new Thickness(0, 0, 0, 5)
