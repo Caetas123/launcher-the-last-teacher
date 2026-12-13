@@ -93,9 +93,9 @@ public partial class MainWindow : Window
             }
             else if (offline)
             {
-                if (Ask(T("Consulta indisponível", "Update check unavailable"),
-                    T("Não foi possível consultar o servidor. Você pode jogar a versão instalada.",
-                    "The server could not be reached. You can play the installed version."),
+                if (Ask(T("Atualizações indisponíveis", "Updates unavailable"),
+                    T("Não foi possível buscar atualizações. Quer jogar a versão instalada?",
+                    "Couldn't check for updates. Play the installed version?"),
                     T("Jogar", "Play"), T("Cancelar", "Cancel")) == 0)
                     await PlayAsync(closeOnSuccess: true);
                 else
@@ -162,13 +162,13 @@ public partial class MainWindow : Window
             : T("Jogo ainda não instalado", "Game not installed");
         GameVersionValue.Text = current?.Release.GameVersion ?? "";
         GameVersionValue.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
-        string summary = message ?? (corrupted ? T("A instalação precisa de reparo.", "The installation needs repair.")
-            : offline ? T("Sem consulta ao servidor. Exibindo dados em cache, se houver.",
-                "Update check unavailable. Showing any cached release information.")
+        Status.Text = message ?? (corrupted ? T("A instalação precisa de reparo.", "The installation needs repair.")
+            : offline ? (current is null
+                ? T("Conecte-se à internet para instalar o jogo.", "Connect to the internet to install the game.")
+                : T("Não foi possível buscar atualizações. Você ainda pode jogar.", "Couldn't check for updates. You can still play."))
             : UpdateAvailable ? T($"Versão {available!.GameVersion} disponível.", $"Version {available!.GameVersion} is available.")
-            : current is not null ? T("O jogo está atualizado.", "The game is up to date.")
-            : T("Selecione uma pasta para instalar o jogo.", "Choose a folder to install the game."));
-        Status.Text = summary;
+            : current is null ? T("Selecione uma pasta para instalar o jogo.", "Choose a folder to install the game.")
+            : "");
     }
 
     private void RenderNotes()
