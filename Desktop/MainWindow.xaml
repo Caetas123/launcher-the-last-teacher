@@ -15,25 +15,13 @@
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="71"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <Border Background="{StaticResource Inset}" BorderBrush="{StaticResource Edge}" BorderThickness="0,0,0,2">
-        <DockPanel Margin="18,0,13,0" LastChildFill="False">
+        <DockPanel Margin="18,0" LastChildFill="False">
           <Image Source="Media/logo.png" Width="163" Height="61" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="NearestNeighbor"
                  AutomationProperties.Name="The Last Teacher"/>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock x:Name="AppVersionLabel" Style="{StaticResource PixelLabel}" Margin="0,0,14,0" VerticalAlignment="Center"/>
-            <Button x:Name="SettingsButton" Style="{StaticResource QuietButton}" Margin="0,0,9,0" Click="SettingsClicked"
+            <Button x:Name="SettingsButton" Style="{StaticResource QuietButton}" Click="SettingsClicked"
                     chrome:WindowChrome.IsHitTestVisibleInChrome="True"/>
-            <Button x:Name="MinimizeButton" Style="{StaticResource ChromeButton}" Margin="0,0,3,0" Click="MinimizeClicked"
-                    chrome:WindowChrome.IsHitTestVisibleInChrome="True">
-              <Path Width="12" Height="12" Data="M1,9 H11" Stroke="{StaticResource Ink}" StrokeThickness="2"/>
-            </Button>
-            <Button x:Name="MaximizeButton" Style="{StaticResource ChromeButton}" Margin="0,0,3,0" Click="MaximizeClicked"
-                    chrome:WindowChrome.IsHitTestVisibleInChrome="True">
-              <Path Width="12" Height="12" Data="M1,1 H11 V11 H1 Z" Stroke="{StaticResource Ink}" StrokeThickness="2"/>
-            </Button>
-            <Button x:Name="CloseButton" Style="{StaticResource ChromeButton}" Click="CloseClicked"
-                    chrome:WindowChrome.IsHitTestVisibleInChrome="True">
-              <Path Width="12" Height="12" Data="M1,1 L11,11 M11,1 L1,11" Stroke="{StaticResource Ink}" StrokeThickness="2"/>
-            </Button>
           </StackPanel>
         </DockPanel>
       </Border>
@@ -81,8 +69,13 @@
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <DockPanel LastChildFill="True">
-            <Border DockPanel.Dock="Left" Padding="9,4" Margin="0,0,12,0" Background="#1B2D44" BorderBrush="#436282" BorderThickness="2">
-              <TextBlock x:Name="GameVersionLabel" Style="{StaticResource PixelLabel}" VerticalAlignment="Center"/>
+            <Border DockPanel.Dock="Left" Height="28" Padding="10,0" Margin="0,0,12,0"
+                    Background="#1B2D44" BorderBrush="#436282" BorderThickness="1">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.FontFamily="{StaticResource PixelFont}"
+                          TextElement.FontSize="9">
+                <TextBlock x:Name="GameVersionLabel" Foreground="{StaticResource MutedInk}"/>
+                <TextBlock x:Name="GameVersionValue" Foreground="{StaticResource Accent}" Margin="10,0,0,0"/>
+              </StackPanel>
             </Border>
             <TextBlock x:Name="Status" Style="{StaticResource SmallText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
           </DockPanel>

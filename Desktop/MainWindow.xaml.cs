@@ -126,9 +126,6 @@ public partial class MainWindow : Window
     private void SetLabels()
     {
         AppVersionLabel.Text = $"Launcher {LauncherVersion}";
-        System.Windows.Automation.AutomationProperties.SetName(MinimizeButton, T("Minimizar", "Minimize"));
-        System.Windows.Automation.AutomationProperties.SetName(MaximizeButton, T("Maximizar ou restaurar", "Maximize or restore"));
-        System.Windows.Automation.AutomationProperties.SetName(CloseButton, T("Fechar", "Close"));
         SettingsButton.Content = T("Configurações", "Settings");
         NotesHeading.Text = T("Notas de atualização", "Patch notes");
         GameTab.Header = T("Jogo", "Game");
@@ -160,8 +157,10 @@ public partial class MainWindow : Window
         TransferBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
 
         GameVersionLabel.Text = current is not null
-            ? T($"Jogo instalado  {current.Release.GameVersion}", $"Installed game  {current.Release.GameVersion}")
+            ? T("Jogo instalado", "Installed game")
             : T("Jogo ainda não instalado", "Game not installed");
+        GameVersionValue.Text = current?.Release.GameVersion ?? "";
+        GameVersionValue.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
         string summary = message ?? (corrupted ? T("A instalação precisa de reparo.", "The installation needs repair.")
             : offline ? T("Sem consulta ao servidor. Exibindo dados em cache, se houver.",
                 "Update check unavailable. Showing any cached release information.")
@@ -654,18 +653,6 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { DisplayError(error); }
     }
-
-    private void MinimizeClicked(object sender, RoutedEventArgs args) => SystemCommands.MinimizeWindow(this);
-
-    private void MaximizeClicked(object sender, RoutedEventArgs args)
-    {
-        if (WindowState == WindowState.Maximized)
-            SystemCommands.RestoreWindow(this);
-        else
-            SystemCommands.MaximizeWindow(this);
-    }
-
-    private void CloseClicked(object sender, RoutedEventArgs args) => Close();
 
     private async void PlayClicked(object sender, RoutedEventArgs args)
     {
