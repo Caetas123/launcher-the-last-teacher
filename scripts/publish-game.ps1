@@ -129,7 +129,10 @@ $notes = Join-Path $Staging 'release.md'
 if (-not $existing) {
   Invoke-Checked gh @('release', 'create', $tag, '--repo', $repo, '--draft', '--target', $Commit,
     '--title', "The Last Teacher #$Number", '--notes-file', $notes, '--latest=false')
-  $existing = Read-Release $tag
+  for ($attempt = 0; $attempt -lt 6 -and -not $existing; $attempt++) {
+    if ($attempt) { Start-Sleep -Seconds 2 }
+    $existing = Read-Release $tag
+  }
 }
 if (-not $existing -or -not $existing.isDraft) { throw 'Expected a private draft before uploading.' }
 

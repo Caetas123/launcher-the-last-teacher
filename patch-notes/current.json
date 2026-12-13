@@ -1,0 +1,10 @@
+{
+  "pt-BR": [
+    "O instalador agora exibe o número da versão distribuída.",
+    "A publicação espera o GitHub confirmar o rascunho antes de enviar os arquivos da atualização."
+  ],
+  "en": [
+    "The installer now displays the distributed release number.",
+    "Publishing waits for GitHub to confirm the draft before uploading update files."
+  ]
+}
