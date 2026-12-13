@@ -19,7 +19,8 @@
           <Image Source="Media/logo.png" Width="163" Height="61" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="NearestNeighbor"
                  AutomationProperties.Name="The Last Teacher"/>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock x:Name="AppVersionLabel" Style="{StaticResource PixelLabel}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="AppVersionLabel" Style="{StaticResource PixelLabel}" Foreground="{StaticResource MutedInk}"
+                       Margin="0,0,14,0" VerticalAlignment="Center"/>
             <Button x:Name="SettingsButton" Style="{StaticResource QuietButton}" Click="SettingsClicked"
                     chrome:WindowChrome.IsHitTestVisibleInChrome="True"/>
           </StackPanel>
@@ -65,30 +66,25 @@
         </Border>
       </Grid>
 
-      <Border Grid.Row="2" Background="{StaticResource Inset}" BorderBrush="{StaticResource Edge}" BorderThickness="0,2,0,0" Padding="18,12,18,14">
-        <Grid>
-          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-          <DockPanel LastChildFill="True">
-            <Border DockPanel.Dock="Left" Height="28" Padding="10,0" Margin="0,0,12,0"
-                    Background="#1B2D44" BorderBrush="#436282" BorderThickness="1">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.FontFamily="{StaticResource PixelFont}"
-                          TextElement.FontSize="9">
-                <TextBlock x:Name="GameVersionLabel" Foreground="{StaticResource MutedInk}"/>
-                <TextBlock x:Name="GameVersionValue" Foreground="{StaticResource Accent}" Margin="10,0,0,0"/>
-              </StackPanel>
-            </Border>
-            <TextBlock x:Name="Status" Style="{StaticResource SmallText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-          </DockPanel>
-          <ProgressBar x:Name="TransferBar" Grid.Row="1" Height="7" Margin="0,8,0,1" Background="#263B56"
+      <Border x:Name="GameActions" Grid.Row="2" Background="{StaticResource Inset}" BorderBrush="{StaticResource Edge}"
+              BorderThickness="0,2,0,0" Padding="18,12,18,14" Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock x:Name="Status" Style="{StaticResource SmallText}" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+          <ProgressBar x:Name="TransferBar" Height="7" Margin="0,0,0,9" Background="#263B56"
                        Foreground="{StaticResource Accent}" Maximum="100"/>
-          <WrapPanel Grid.Row="2" Margin="0,9,0,0">
-            <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" MinWidth="136" Visibility="Collapsed"
-                    Margin="0,0,6,3" Click="UpdateClicked"/>
-            <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"
-                    VerticalAlignment="Center" Margin="0,0,6,3" Click="PlayClicked"/>
-            <Button x:Name="CancelButton" Style="{StaticResource QuietButton}" Margin="0,0,6,3" Click="CancelClicked"/>
-          </WrapPanel>
-        </Grid>
+          <DockPanel>
+            <TextBlock x:Name="GameVersionLabel" DockPanel.Dock="Right" Style="{StaticResource PixelLabel}"
+                       Foreground="{StaticResource MutedInk}" LineHeight="Auto" Margin="16,0,0,3"
+                       VerticalAlignment="Center" Visibility="Collapsed"/>
+            <WrapPanel>
+              <Button x:Name="UpdateButton" Style="{StaticResource PrimaryButton}" MinWidth="136" Visibility="Collapsed"
+                      Margin="0,0,6,3" Click="UpdateClicked"/>
+              <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"
+                      VerticalAlignment="Center" Margin="0,0,6,3" Click="PlayClicked"/>
+              <Button x:Name="CancelButton" Style="{StaticResource QuietButton}" Margin="0,0,6,3" Click="CancelClicked"/>
+            </WrapPanel>
+          </DockPanel>
+        </StackPanel>
       </Border>
     </Grid>
   </Border>

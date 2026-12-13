@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.1.5",
+    "published": "2026-12-13",
+    "portuguese": [
+      "A versão do jogo aparece no canto inferior direito.",
+      "Se a busca por atualizações falhar, uma janela orienta você a verificar a conexão com a internet.",
+      "O progresso de instalação, download e reparo é exibido em MB."
+    ],
+    "english": [
+      "The game version appears in the lower right corner.",
+      "If the update check fails, a dialog asks you to check your internet connection.",
+      "Installation, download, and repair progress is displayed in MB."
+    ]
+  },
+  {
     "version": "1.1.4",
     "published": "2026-12-13",
     "portuguese": [

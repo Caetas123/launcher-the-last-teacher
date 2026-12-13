@@ -67,10 +67,19 @@ public partial class MainWindow : Window
             if (current is null)
             {
                 ShowLauncher();
+                if (offline)
+                    AskAboutConnection("OK");
                 return;
             }
 
-            if (UpdateAvailable)
+            if (offline)
+            {
+                if (AskAboutConnection(T("Jogar", "Play"), T("Cancelar", "Cancel")) == 0)
+                    await PlayAsync(closeOnSuccess: true);
+                else
+                    Close();
+            }
+            else if (UpdateAvailable)
             {
                 int choice = Ask(T("Atualização do jogo", "Game update"),
                     T($"Jogo instalado {current.Release.GameVersion}   →   Nova versão {available!.GameVersion}",
@@ -90,16 +99,6 @@ public partial class MainWindow : Window
                 {
                     Close();
                 }
-            }
-            else if (offline)
-            {
-                if (Ask(T("Atualizações indisponíveis", "Updates unavailable"),
-                    T("Não foi possível buscar atualizações. Quer jogar a versão instalada?",
-                    "Couldn't check for updates. Play the installed version?"),
-                    T("Jogar", "Play"), T("Cancelar", "Cancel")) == 0)
-                    await PlayAsync(closeOnSuccess: true);
-                else
-                    Close();
             }
             else
             {
@@ -149,26 +148,22 @@ public partial class MainWindow : Window
     {
         SetLabels();
         bool busy = operation is not null;
+        bool canUpdate = UpdateAvailable;
         SettingsButton.IsEnabled = !busy;
         PlayButton.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
         PlayButton.IsEnabled = !busy && current is not null;
-        UpdateButton.Visibility = UpdateAvailable ? Visibility.Visible : Visibility.Collapsed;
-        UpdateButton.IsEnabled = !busy && UpdateAvailable;
+        UpdateButton.Visibility = canUpdate ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.IsEnabled = !busy && canUpdate;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         TransferBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
 
-        GameVersionLabel.Text = current is not null
-            ? T("Jogo instalado", "Installed game")
-            : T("Jogo ainda não instalado", "Game not installed");
-        GameVersionValue.Text = current?.Release.GameVersion ?? "";
-        GameVersionValue.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
-        Status.Text = message ?? (corrupted ? T("A instalação precisa de reparo.", "The installation needs repair.")
-            : offline ? (current is null
-                ? T("Conecte-se à internet para instalar o jogo.", "Connect to the internet to install the game.")
-                : T("Não foi possível buscar atualizações. Você ainda pode jogar.", "Couldn't check for updates. You can still play."))
-            : UpdateAvailable ? T($"Versão {available!.GameVersion} disponível.", $"Version {available!.GameVersion} is available.")
-            : current is null ? T("Selecione uma pasta para instalar o jogo.", "Choose a folder to install the game.")
-            : "");
+        GameVersionLabel.Text = current is null ? ""
+            : T($"Versão do jogo {current.Release.GameVersion}", $"Game version {current.Release.GameVersion}");
+        GameVersionLabel.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
+        Status.Text = message ?? "";
+        Status.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        GameActions.Visibility = busy || current is not null || canUpdate || message is not null
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RenderNotes()
@@ -277,6 +272,7 @@ public partial class MainWindow : Window
 
     private async Task CheckAsync()
     {
+        bool showConnectionWarning = false;
         await RunAsync(T("Consultando atualizações…", "Checking for updates…"), async token =>
         {
             TransferBar.IsIndeterminate = true;
@@ -300,11 +296,22 @@ public partial class MainWindow : Window
                 or HttpRequestException or UnauthorizedAccessException or OperationCanceledException))
             {
                 offline = true;
+                showConnectionWarning = true;
                 profile.Log(error);
             }
             RenderNotes();
         });
+        if (showConnectionWarning && !closing && IsVisible)
+            AskAboutConnection("OK");
     }
+
+    private int AskAboutConnection(params string[] buttons) => Ask(T("Verifique sua conexão", "Check your connection"),
+        current is null
+            ? T("Confira sua conexão com a internet e tente novamente para instalar o jogo.",
+                "Check your internet connection and try again to install the game.")
+            : T("Não foi possível buscar atualizações. Confira sua conexão com a internet. Você pode jogar a versão instalada.",
+                "Couldn't check for updates. Check your internet connection. You can play the installed version."),
+        buttons);
 
     private async Task UpdateAsync(bool playWhenReady)
     {
@@ -373,13 +380,13 @@ public partial class MainWindow : Window
             return;
         TransferBar.IsIndeterminate = false;
         TransferBar.Value = value.Total == 0 ? 0 : 100d * value.Processed / value.Total;
-        string checkedSize = $"{MiB(value.Processed)} / {MiB(value.Total)} MiB";
-        string transferred = $"{MiB(value.Transferred)} MiB";
+        string checkedSize = $"{Megabytes(value.Processed)} / {Megabytes(value.Total)} MB";
+        string transferred = $"{Megabytes(value.Transferred)} MB";
         RenderStatus(T($"Validados {checkedSize}  ·  Baixados {transferred}",
             $"Verified {checkedSize}  ·  Downloaded {transferred}"));
     });
 
-    private string MiB(long bytes) => (bytes / 1048576d).ToString("N1", CultureInfo.GetCultureInfo(profile.Settings.Language));
+    private string Megabytes(long bytes) => (bytes / 1_000_000d).ToString("N1", CultureInfo.GetCultureInfo(profile.Settings.Language));
 
     private async Task RunAsync(string message, Func<CancellationToken, Task> action)
     {
