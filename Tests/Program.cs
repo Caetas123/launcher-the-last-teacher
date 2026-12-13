@@ -47,6 +47,18 @@ try
         Need(roundTrip.LauncherHistory?.Single().Version == "1.1.0", "launcher version was not preserved");
         Release newGame = launcherOnly with { Notes = b.Notes with { GameVersion = "1.0.1", GameChanged = true } };
         Need(newGame.OffersGameUpdateAfter(a), "new game version was not offered");
+        Need(newGame.GamePatches().Count() == 2, "distinct game versions were merged");
+        Patch repeatedVersion = a.Notes with
+        {
+            Commit = b.Notes.Commit,
+            GameVersion = "1.0.0",
+            GameChanged = true,
+            Portuguese = [.. a.Notes.Portuguese, "Outra correção"],
+            English = [.. a.Notes.English, "Another fix"]
+        };
+        Patch mergedVersion = (b with { Notes = repeatedVersion, History = [a.Notes] }).GamePatches().Single();
+        Need(mergedVersion.Portuguese.SequenceEqual(repeatedVersion.Portuguese)
+            && mergedVersion.English.SequenceEqual(repeatedVersion.English), "repeated game version duplicated or dropped notes");
         using RSA unrelated = RSA.Create(2048);
         await Throws<InvalidDataException>(() =>
         {

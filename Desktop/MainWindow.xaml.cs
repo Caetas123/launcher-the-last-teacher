@@ -352,7 +352,7 @@ public partial class MainWindow : Window
             ShowGameRunning();
             return false;
         }
-        string? outcome = null;
+        (string Title, string Detail)? outcome = null;
         await RunAsync(T("Verificando arquivos…", "Verifying files…"), async token =>
         {
             TransferBar.IsIndeterminate = true;
@@ -360,18 +360,21 @@ public partial class MainWindow : Window
             if (await Task.Run(() => game.VerifyAsync(installed, token), token))
             {
                 corrupted = false;
-                outcome = T("Todos os arquivos passaram na verificação.", "All files passed verification.");
+                outcome = (T("Arquivos verificados", "Files verified"),
+                    T("Todos os arquivos passaram na verificação.", "All files passed verification."));
                 return;
             }
             corrupted = true;
             IProgress<TransferProgress> progress = Transfer();
             await Task.Run(() => game.ApplyAsync(installed.Envelope, feed, progress, token), token);
             ReadInstalled();
-            outcome = T("Reparo concluído.", "Repair complete.");
+            outcome = (T("Reparo concluído", "Repair complete"),
+                T("Os arquivos do jogo foram restaurados.", "The game files have been restored."));
         });
-        if (outcome is not null && !closing)
-            RenderStatus(outcome);
-        return outcome is not null && current is not null && !closing;
+        if (outcome is not { } result || current is null || closing)
+            return false;
+        Ask(result.Title, result.Detail, "OK");
+        return true;
     }
 
     private IProgress<TransferProgress> Transfer() => new Progress<TransferProgress>(value =>

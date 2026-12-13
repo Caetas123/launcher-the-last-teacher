@@ -31,17 +31,17 @@ public sealed record Release(int Schema, string Channel, long Number, string Ent
 
     public IEnumerable<Patch> GamePatches()
     {
-        foreach (Patch patch in new[] { Notes }.Concat(History))
-        {
-            if (patch.GameChanged == false || patch.Commit == LegacyLauncherRelease)
-                continue;
-            if (patch.Commit == LegacyGameRelease && patch.Portuguese.Length > 1 && patch.English.Length > 1)
+        return new[] { Notes }.Concat(History)
+            .Where(patch => patch.GameChanged != false && patch.Commit != LegacyLauncherRelease)
+            .Select(patch => patch.Commit == LegacyGameRelease && patch.Portuguese.Length > 1 && patch.English.Length > 1
+                ? patch with { Portuguese = patch.Portuguese[1..], English = patch.English[1..] }
+                : patch)
+            .GroupBy(patch => patch.GameVersion ?? InitialGameVersion, StringComparer.Ordinal)
+            .Select(version => version.First() with
             {
-                yield return patch with { Portuguese = patch.Portuguese[1..], English = patch.English[1..] };
-                continue;
-            }
-            yield return patch;
-        }
+                Portuguese = version.SelectMany(patch => patch.Portuguese).Distinct(StringComparer.Ordinal).ToArray(),
+                English = version.SelectMany(patch => patch.English).Distinct(StringComparer.Ordinal).ToArray()
+            });
     }
 
     public void Validate(string channel)

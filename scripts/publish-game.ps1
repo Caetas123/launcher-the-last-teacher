@@ -123,6 +123,9 @@ $releaseBody = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($enve
 $installerName = 'TheLastTeacher-Setup-win-x64.exe'
 $installerInfo = Get-Item -LiteralPath $Installer
 if ($installerInfo.Name -cne $installerName) { throw 'Unexpected installer filename.' }
+$installerVersion = ([string]$installerInfo.VersionInfo.ProductVersion).Trim()
+if ($installerVersion -cnotmatch '^\d+\.\d+\.\d+$') { throw 'The installer is missing its launcher version.' }
+$title = "The Last Teacher | Jogo $($identity.gameVersion) · Launcher $installerVersion"
 
 $checksum = Join-Path $Staging 'SHA256SUMS.txt'
 $installerSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $Installer).Hash.ToLowerInvariant()
@@ -153,7 +156,7 @@ $notes = Join-Path $Staging 'release.md'
 
 if (-not $existing) {
   Invoke-Checked gh @('release', 'create', $tag, '--repo', $repo, '--draft', '--target', $Commit,
-    '--title', "The Last Teacher #$Number", '--notes-file', $notes, '--latest=false')
+    '--title', $title, '--notes-file', $notes, '--latest=false')
   for ($attempt = 0; $attempt -lt 6 -and -not $existing; $attempt++) {
     if ($attempt) { Start-Sleep -Seconds 2 }
     $existing = Read-Release $tag
@@ -187,4 +190,4 @@ foreach ($publishedTag in $latest) {
     throw 'A stable release was published concurrently. The older package remains a draft.'
   }
 }
-Invoke-Checked gh @('release', 'edit', $tag, '--repo', $repo, '--draft=false', '--latest', '--target', $Commit)
+Invoke-Checked gh @('release', 'edit', $tag, '--repo', $repo, '--draft=false', '--latest', '--target', $Commit, '--title', $title)
