@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>The Last Teacher Launcher</AssemblyName>
+    <ApplicationIcon>Media/game.ico</ApplicationIcon>
+    <StartupObject>LastTeacher.Desktop.Program</StartupObject>
+    <LauncherPublicKey Condition="'$(LauncherPublicKey)' == ''">release-public.pem</LauncherPublicKey>
+    <DefineConstants Condition="'$(EnableLauncherTestMode)' == 'true'">$(DefineConstants);TLT_LOCAL_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Core.csproj" />
+    <Resource Include="Media/*.png" />
+    <EmbeddedResource Include="$(LauncherPublicKey)" LogicalName="LastTeacher.ReleasePublicKey" />
+  </ItemGroup>
+</Project>
