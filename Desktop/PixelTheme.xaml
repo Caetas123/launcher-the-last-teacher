@@ -75,6 +75,11 @@
     <Setter Property="Background" Value="#141F31"/>
     <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
   </Style>
+  <Style x:Key="SkipUpdateButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+    <Setter Property="MinHeight" Value="31"/>
+    <Setter Property="FontSize" Value="8"/>
+    <Setter Property="Padding" Value="8,5"/>
+  </Style>
   <Style x:Key="ChromeButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
     <Setter Property="Width" Value="36"/>
     <Setter Property="MinHeight" Value="30"/>

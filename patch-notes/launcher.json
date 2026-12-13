@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.1.2",
+    "published": "2026-12-13",
+    "portuguese": [
+      "Quando há uma nova versão do jogo, Atualizar vira a ação principal e Jogar sem atualizar fica ao lado.",
+      "A manutenção manual fica nas configurações e o launcher oferece reparo se o jogo não conseguir abrir."
+    ],
+    "english": [
+      "When a new game version is available, Update becomes the primary action and Play without updating sits beside it.",
+      "Manual maintenance is in Settings, and the launcher offers repair if the game cannot open."
+    ]
+  },
+  {
     "version": "1.1.1",
     "published": "2026-12-12",
     "portuguese": [

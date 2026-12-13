@@ -18,6 +18,8 @@ namespace LastTeacher.Desktop;
 
 public partial class MainWindow : Window
 {
+    private enum PlayResult { Interrupted, NeedsRepair, StartupFailed, Started }
+
     private readonly Profile profile;
     private readonly ReleaseFeed feed;
     private readonly bool direct;
@@ -59,10 +61,10 @@ public partial class MainWindow : Window
             LoadCachedFeed();
             RenderNotes();
             await CheckAsync();
-            if (!direct)
+            if (!direct || closing)
                 return;
 
-            if (current is null || !await IsPlayableAsync())
+            if (current is null)
             {
                 ShowLauncher();
                 return;
@@ -82,7 +84,7 @@ public partial class MainWindow : Window
                 }
                 else if (choice == 1)
                 {
-                    Launch(close: true);
+                    await PlayAsync(closeOnSuccess: true);
                 }
                 else
                 {
@@ -95,13 +97,13 @@ public partial class MainWindow : Window
                     T("Não foi possível consultar o servidor. Você pode jogar a versão instalada.",
                     "The server could not be reached. You can play the installed version."),
                     T("Jogar", "Play"), T("Cancelar", "Cancel")) == 0)
-                    Launch(close: true);
+                    await PlayAsync(closeOnSuccess: true);
                 else
                     Close();
             }
             else
             {
-                Launch(close: true);
+                await PlayAsync(closeOnSuccess: true);
             }
         }
         catch (Exception error)
@@ -130,13 +132,12 @@ public partial class MainWindow : Window
         NotesHeading.Text = T("Notas de atualização", "Patch notes");
         GameTab.Header = T("Jogo", "Game");
         LauncherTab.Header = "Launcher";
-        PlayButton.Content = current is not null && UpdateAvailable
-            ? T("Jogar sem atualizar", "Play without updating") : T("Jogar", "Play");
+        PlayButton.Content = UpdateAvailable
+            ? T("Jogar sem atualizar", "Play without updating")
+            : corrupted ? T("Reparar para jogar", "Repair to play") : T("Jogar", "Play");
         UpdateButton.Content = current is null ? T("Instalar jogo", "Install game") : T("Atualizar", "Update");
-        PlayButton.Style = (Style)FindResource(UpdateAvailable || current is null ? "QuietButton" : "PrimaryButton");
-        UpdateButton.Style = (Style)(UpdateAvailable ? FindResource("PrimaryButton") : FindResource(typeof(Button)));
-        CheckButton.Content = T("Verificar atualizações", "Check for updates");
-        RepairButton.Content = T("Verificar e reparar", "Verify and repair");
+        PlayButton.Style = (Style)FindResource(UpdateAvailable ? "SkipUpdateButton" : "PrimaryButton");
+        PlayButton.MinWidth = UpdateAvailable ? 0 : 124;
         CancelButton.Content = T("Cancelar operação", "Cancel operation");
         RefreshMotion();
     }
@@ -149,10 +150,10 @@ public partial class MainWindow : Window
         SetLabels();
         bool busy = operation is not null;
         SettingsButton.IsEnabled = !busy;
-        CheckButton.IsEnabled = !busy;
-        PlayButton.IsEnabled = !busy && current is not null && !corrupted;
+        PlayButton.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
+        PlayButton.IsEnabled = !busy && current is not null;
+        UpdateButton.Visibility = UpdateAvailable ? Visibility.Visible : Visibility.Collapsed;
         UpdateButton.IsEnabled = !busy && UpdateAvailable;
-        RepairButton.IsEnabled = !busy && current is not null;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         TransferBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
 
@@ -305,21 +306,6 @@ public partial class MainWindow : Window
         });
     }
 
-    private async Task<bool> IsPlayableAsync()
-    {
-        InstalledGame? installed = current;
-        if (installed is null)
-            return false;
-        bool valid = false;
-        await RunAsync(T("Verificando a instalação…", "Checking the installation…"), async token =>
-        {
-            TransferBar.IsIndeterminate = true;
-            valid = await Task.Run(() => profile.Game.VerifyAsync(installed, token), token);
-            corrupted = !valid;
-        });
-        return valid;
-    }
-
     private async Task UpdateAsync(bool playWhenReady)
     {
         if (operation is not null || asking)
@@ -345,24 +331,26 @@ public partial class MainWindow : Window
             RenderNotes();
             completed = true;
         });
-        if (completed && playWhenReady)
-            Launch(close: true);
+        if (completed && playWhenReady && !closing)
+            await PlayAsync(closeOnSuccess: true, verifyInstallation: false);
     }
 
-    private async Task RepairAsync()
+    private async Task<bool> RepairAsync()
     {
-        if (current is null || GameRunning())
+        InstalledGame? installed = current;
+        if (installed is null || operation is not null)
+            return false;
+        if (GameRunning())
         {
-            if (GameRunning())
-                ShowGameRunning();
-            return;
+            ShowGameRunning();
+            return false;
         }
-        byte[] envelope = current.Envelope;
         string? outcome = null;
         await RunAsync(T("Verificando arquivos…", "Verifying files…"), async token =>
         {
+            TransferBar.IsIndeterminate = true;
             GameInstallation game = profile.Game;
-            if (await Task.Run(() => game.VerifyAsync(current, token), token))
+            if (await Task.Run(() => game.VerifyAsync(installed, token), token))
             {
                 corrupted = false;
                 outcome = T("Todos os arquivos passaram na verificação.", "All files passed verification.");
@@ -370,12 +358,13 @@ public partial class MainWindow : Window
             }
             corrupted = true;
             IProgress<TransferProgress> progress = Transfer();
-            await Task.Run(() => game.ApplyAsync(envelope, feed, progress, token), token);
+            await Task.Run(() => game.ApplyAsync(installed.Envelope, feed, progress, token), token);
             ReadInstalled();
             outcome = T("Reparo concluído.", "Repair complete.");
         });
-        if (outcome is not null)
+        if (outcome is not null && !closing)
             RenderStatus(outcome);
+        return outcome is not null && current is not null && !closing;
     }
 
     private IProgress<TransferProgress> Transfer() => new Progress<TransferProgress>(value =>
@@ -459,32 +448,101 @@ public partial class MainWindow : Window
     private void ShowGameRunning() => Ask(T("Jogo em execução", "Game is running"),
         T("Feche o jogo antes de continuar.", "Close the game before continuing."), "OK");
 
-    private void Launch(bool close)
+    private async Task PlayAsync(bool closeOnSuccess, bool verifyInstallation = true)
     {
-        if (current is null || GameRunning())
+        if (current is null || operation is not null || asking)
+            return;
+        if (GameRunning())
         {
-            if (close)
+            if (closeOnSuccess)
                 Close();
             else
                 ShowGameRunning();
             return;
         }
-        try
+
+        PlayResult result = await TryPlayAsync(verifyInstallation);
+        if (closing)
+            return;
+        if (result is PlayResult.NeedsRepair or PlayResult.StartupFailed)
         {
-            using Process? game = Process.Start(new ProcessStartInfo(current.Executable)
+            ShowLauncher();
+            string detail = result == PlayResult.NeedsRepair
+                ? T("Há arquivos do jogo faltando ou danificados. Quer reparar a instalação e tentar jogar?",
+                    "Some game files are missing or damaged. Repair the installation and try playing?")
+                : T("O jogo não conseguiu abrir. Quer verificar os arquivos e tentar novamente?",
+                    "The game could not open. Verify the files and try again?");
+            int choice = Ask(T("Problema ao abrir o jogo", "Could not open the game"), detail,
+                T("Verificar e reparar", "Verify and repair"), T("Agora não", "Not now"));
+            if (choice != 0 || !await RepairAsync())
+                return;
+            if (GameRunning())
             {
-                WorkingDirectory = current.Directory,
-                UseShellExecute = false
-            });
-            if (game is null)
-                throw new IOException("The game process failed to start.");
-            if (close)
-                Close();
+                ShowGameRunning();
+                return;
+            }
+
+            result = await TryPlayAsync(verifyInstallation: false);
+            if (result == PlayResult.StartupFailed && !closing)
+            {
+                string failure = T("O jogo ainda não abriu após verificar os arquivos. Consulte o log do launcher.",
+                    "The game still could not open after verifying its files. See the launcher log.");
+                RenderStatus(failure);
+                Ask(T("O jogo não abriu", "The game did not open"), failure, "OK");
+            }
         }
-        catch (Exception error) when (error is IOException or Win32Exception or InvalidOperationException)
+
+        if (result == PlayResult.Started && closeOnSuccess && !closing)
+            Close();
+    }
+
+    private async Task<PlayResult> TryPlayAsync(bool verifyInstallation)
+    {
+        InstalledGame? installed = current;
+        if (installed is null)
+            return PlayResult.Interrupted;
+        PlayResult result = PlayResult.Interrupted;
+        await RunAsync(T("Abrindo o jogo…", "Starting the game…"), async token =>
         {
-            DisplayError(error);
-        }
+            TransferBar.IsIndeterminate = true;
+            if (verifyInstallation && !await Task.Run(() => profile.Game.VerifyAsync(installed, token), token))
+            {
+                corrupted = true;
+                result = PlayResult.NeedsRepair;
+                return;
+            }
+            corrupted = false;
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                using Process game = Process.Start(new ProcessStartInfo(installed.Executable)
+                {
+                    WorkingDirectory = installed.Directory,
+                    UseShellExecute = false
+                }) ?? throw new IOException("The game process failed to start.");
+
+                var startup = Stopwatch.StartNew();
+                string title = Path.GetFileNameWithoutExtension(Release.GameExecutable);
+                do
+                {
+                    game.Refresh();
+                    if (game.HasExited)
+                        throw new IOException($"The game exited before opening its window (exit code {game.ExitCode}).");
+                    if (game.MainWindowHandle != IntPtr.Zero
+                        && string.Equals(game.MainWindowTitle, title, StringComparison.OrdinalIgnoreCase))
+                        break;
+                    await Task.Delay(150, token);
+                } while (startup.Elapsed < TimeSpan.FromSeconds(12));
+                result = PlayResult.Started;
+            }
+            catch (Exception error) when (error is IOException or Win32Exception or InvalidOperationException
+                                          or UnauthorizedAccessException)
+            {
+                profile.Log(error);
+                result = PlayResult.StartupFailed;
+            }
+        });
+        return result;
     }
 
     private void RefreshMotion()
@@ -592,6 +650,30 @@ public partial class MainWindow : Window
             Style = (Style)FindResource("PrimaryButton"), MinWidth = 116, Margin = new Thickness(0, 0, 7, 0) };
         var cancel = new Button { Content = T("Cancelar", "Cancel"), IsCancel = true,
             Style = (Style)FindResource("QuietButton"), MinWidth = 116 };
+        Func<Task>? maintenance = null;
+        var check = new Button
+        {
+            Content = T("Verificar atualizações", "Check for updates"),
+            Style = (Style)FindResource("QuietButton"),
+            Margin = new Thickness(0, 0, 7, 5)
+        };
+        var repair = new Button
+        {
+            Content = T("Verificar e reparar", "Verify and repair"),
+            Style = (Style)FindResource("QuietButton"),
+            IsEnabled = current is not null,
+            Margin = new Thickness(0, 0, 0, 5)
+        };
+        check.Click += (_, _) =>
+        {
+            maintenance = CheckAsync;
+            dialog.DialogResult = true;
+        };
+        repair.Click += (_, _) =>
+        {
+            maintenance = RepairAsync;
+            dialog.DialogResult = true;
+        };
         save.Click += (_, _) => dialog.DialogResult = true;
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(save);
@@ -614,9 +696,19 @@ public partial class MainWindow : Window
             Background = (Brush)FindResource("Inset"), BorderBrush = (Brush)FindResource("Edge"),
             BorderThickness = new Thickness(2)
         });
+        panel.Children.Add(PixelLabel(T("Manutenção", "Maintenance")));
+        var maintenanceActions = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        maintenanceActions.Children.Add(check);
+        maintenanceActions.Children.Add(repair);
+        panel.Children.Add(maintenanceActions);
         panel.Children.Add(actions);
         if (dialog.ShowDialog() != true)
             return;
+        if (maintenance is not null)
+        {
+            await maintenance();
+            return;
+        }
 
         await RunAsync(T("Salvando configurações…", "Saving settings…"), async token =>
         {
@@ -654,15 +746,8 @@ public partial class MainWindow : Window
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { DisplayError(error); }
     }
 
-    private async void PlayClicked(object sender, RoutedEventArgs args)
-    {
-        if (await IsPlayableAsync())
-            Launch(close: false);
-    }
-
+    private async void PlayClicked(object sender, RoutedEventArgs args) => await PlayAsync(closeOnSuccess: false);
     private async void UpdateClicked(object sender, RoutedEventArgs args) => await UpdateAsync(playWhenReady: false);
-    private async void CheckClicked(object sender, RoutedEventArgs args) => await CheckAsync();
-    private async void RepairClicked(object sender, RoutedEventArgs args) => await RepairAsync();
     private void CancelClicked(object sender, RoutedEventArgs args) => operation?.Cancel();
 
     protected override void OnClosing(CancelEventArgs args)
