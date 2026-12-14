@@ -3,10 +3,19 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:chrome="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="The Last Teacher Launcher" Width="1110" Height="720" MinWidth="790" MinHeight="570"
-        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
         Background="{StaticResource Shell}" Foreground="{StaticResource Ink}"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style x:Key="WindowControlButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+      <Setter Property="chrome:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+    </Style>
+  </Window.Resources>
   <chrome:WindowChrome.WindowChrome>
     <chrome:WindowChrome CaptionHeight="59" GlassFrameThickness="0" CornerRadius="0"
                          ResizeBorderThickness="6" UseAeroCaptionButtons="False"/>
@@ -15,9 +24,17 @@
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="71"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <Border Background="{StaticResource Inset}" BorderBrush="{StaticResource Edge}" BorderThickness="0,0,0,2">
-        <DockPanel Margin="18,0" LastChildFill="False">
+        <DockPanel Margin="18,0,8,0" LastChildFill="False">
           <Image Source="Media/logo.png" Width="163" Height="61" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="NearestNeighbor"
                  AutomationProperties.Name="The Last Teacher"/>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,8,0,0">
+            <Button x:Name="MinimizeButton" Style="{StaticResource WindowControlButton}" Content="&#xE921;"
+                    Click="MinimizeClicked" Margin="0,0,3,0"/>
+            <Button x:Name="MaximizeButton" Style="{StaticResource WindowControlButton}"
+                    Click="MaximizeClicked" Margin="0,0,3,0"/>
+            <Button x:Name="CloseButton" Style="{StaticResource WindowControlButton}" Content="&#xE8BB;"
+                    Click="CloseClicked"/>
+          </StackPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock x:Name="AppVersionLabel" Style="{StaticResource PixelLabel}" Foreground="{StaticResource MutedInk}"
                        Margin="0,0,14,0" VerticalAlignment="Center"/>
