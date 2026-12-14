@@ -65,6 +65,25 @@ internal static class ReleaseFeedTests
                 throw new InvalidOperationException($"Wrong repair block for {release.Tag}.");
         }
         Console.WriteLine("PASS repair downloads use the retained game releases, and unmapped releases use their own assets.");
+
+        foreach (string missingStatus in new[] { "404 Not Found", "410 Gone" })
+        {
+            Release removed = new(1, "stable", 50000000001, Release.GameExecutable,
+                new(new string('2', 40), "2026-12-14", ["Notas"], ["Notes"], "1.0.2"), [], []);
+            async Task ServeRemovedReleaseAsync()
+            {
+                await RespondAsync(server, $"GET /download/{removed.Tag}/{block.Asset}", missingStatus, "", "", timeout.Token);
+                await RespondAsync(server, $"GET /archive/blocks/00/{block.Sha256}-{block.CompressedSize}.br",
+                    "200 OK", "", payload, timeout.Token);
+            }
+            Task response = ServeRemovedReleaseAsync();
+            string path = Path.Combine(directory, $"archive-block-{missingStatus[..3]}.br");
+            await feed.DownloadAsync(removed, block, path, _ => { }, timeout.Token);
+            await response;
+            if (await File.ReadAllTextAsync(path, timeout.Token) != payload)
+                throw new InvalidOperationException("Wrong repair block from the separate archive.");
+        }
+        Console.WriteLine("PASS unavailable releases fall back to the archive using the signed block hash and size.");
     }
 
     private static async Task ServeReleaseAsync(TcpListener server, string tagVersion, string catalogVersion,
