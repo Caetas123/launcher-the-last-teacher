@@ -1,6 +1,12 @@
 # The Last Teacher Launcher
 
-Launcher Windows x64 de The Last Teacher. Para instalar, use a versão mais recente nas [releases do launcher](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest). O projeto Unity e os arquivos baixados pelo launcher são publicados em [game-the-last-teacher](https://github.com/Caetas123/game-the-last-teacher).
+Launcher Windows x64 de The Last Teacher.
+
+[![Baixar versão mais recente para Windows x64](https://img.shields.io/badge/Baixar_vers%C3%A3o_mais_recente-Windows_x64-0969da?style=for-the-badge)](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest/download/TheLastTeacher-Setup-win-x64.exe)
+
+[Notas da versão mais recente](https://github.com/Caetas123/launcher-the-last-teacher/releases/latest) · [Histórico de versões na aba Tags](https://github.com/Caetas123/launcher-the-last-teacher/tags)
+
+O projeto Unity e os arquivos baixados pelo launcher são publicados em [game-the-last-teacher](https://github.com/Caetas123/game-the-last-teacher).
 
 ## Desenvolvimento
 
