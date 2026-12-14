@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.1.10",
+    "published": "2026-12-13",
+    "portuguese": [
+      "Os botões Atualizar e Jogar sem atualizar agora têm o mesmo tamanho.",
+      "Ao abrir o launcher novamente, a janela existente volta para a frente."
+    ],
+    "english": [
+      "The Update and Play without updating buttons are now the same size.",
+      "Opening the launcher again brings its existing window to the foreground."
+    ]
+  },
+  {
     "version": "1.1.9",
     "published": "2026-12-13",
     "portuguese": [
@@ -123,16 +135,6 @@
     "english": [
       "The installer started displaying the launcher version.",
       "Publishing started waiting for GitHub to confirm the release draft."
-    ]
-  },
-  {
-    "version": "1.0.0",
-    "published": "2026-12-12",
-    "portuguese": [
-      "Primeiro launcher para Windows com instalação, atualizações incrementais e reparo."
-    ],
-    "english": [
-      "First Windows launcher with installation, incremental updates, and file repair."
     ]
   }
 ]

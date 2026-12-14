@@ -26,19 +26,12 @@ internal static class Program
 #endif
         string suffix = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(config)))[..16];
         using var single = new Mutex(false, @"Local\TheLastTeacher-Launcher-" + suffix);
+        string pipeName = $"TheLastTeacher-Activate-{System.Diagnostics.Process.GetCurrentProcess().SessionId}-{suffix}";
+        if (!TryAcquire(single) && (LauncherActivation.Request(pipeName) || !TryAcquire(single)))
+            return 0;
+
         try
         {
-            try
-            {
-                if (!single.WaitOne(0))
-                {
-                    MessageBox.Show("The Last Teacher Launcher is already open.\nO launcher do The Last Teacher já está aberto.",
-                        "The Last Teacher", MessageBoxButton.OK, MessageBoxImage.Information);
-                    return 0;
-                }
-            }
-            catch (AbandonedMutexException) { }
-
             var app = new Application();
             app.Resources.MergedDictionaries.Add(new ResourceDictionary
             {
@@ -50,8 +43,15 @@ internal static class Program
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             app.MainWindow = window;
             window.Closed += (_, _) => app.Shutdown();
+            using var activationStop = new CancellationTokenSource();
+            Task activation = LauncherActivation.ListenAsync(pipeName, window, profile, activationStop.Token);
             app.Startup += async (_, _) => await window.StartAsync();
-            return app.Run();
+            try { return app.Run(); }
+            finally
+            {
+                activationStop.Cancel();
+                activation.GetAwaiter().GetResult();
+            }
         }
         catch (Exception error)
         {
@@ -60,8 +60,13 @@ internal static class Program
         }
         finally
         {
-            try { single.ReleaseMutex(); }
-            catch (ApplicationException) { }
+            single.ReleaseMutex();
         }
+    }
+
+    private static bool TryAcquire(Mutex mutex)
+    {
+        try { return mutex.WaitOne(0); }
+        catch (AbandonedMutexException) { return true; }
     }
 }
