@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly ReleaseFeed feed;
     private readonly bool direct;
     private readonly LauncherPatch[] bundledLauncherNotes = ReadLauncherNotes();
+    private LauncherPatch[] publishedLauncherNotes = [];
     private static readonly string LauncherVersion = Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
     private readonly DispatcherTimer animation = new() { Interval = TimeSpan.FromMilliseconds(126) };
     private readonly List<BitmapImage> frames = [];
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
             SetLabels();
             ReadInstalled();
             LoadCachedFeed();
+            LoadCachedLauncherNotes();
             RenderNotes();
             await CheckAsync();
             if (!direct || closing)
@@ -186,7 +188,7 @@ public partial class MainWindow : Window
             });
         }
 
-        var launcherPatches = (release?.LauncherHistory ?? []).Concat(bundledLauncherNotes)
+        var launcherPatches = publishedLauncherNotes.Concat(release?.LauncherHistory ?? []).Concat(bundledLauncherNotes)
             .DistinctBy(patch => patch.Version).OrderByDescending(patch => Version.Parse(patch.Version));
         foreach (LauncherPatch patch in launcherPatches)
             AddPatch(LauncherNotes, patch.Version, patch.Published, profile.IsEnglish ? patch.English : patch.Portuguese);
@@ -254,6 +256,39 @@ public partial class MainWindow : Window
         }
     }
 
+    private void LoadCachedLauncherNotes()
+    {
+        try
+        {
+            string path = profile.LauncherNotesCache;
+            InstallPaths.NoLinks(path);
+            if (File.Exists(path) && new FileInfo(path).Length <= Release.MaxLauncherNotesBytes)
+                publishedLauncherNotes = Release.ReadLauncherNotes(File.ReadAllBytes(path));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            profile.Log(error);
+        }
+    }
+
+    private async Task RefreshLauncherNotesAsync(CancellationToken token)
+    {
+        try
+        {
+            LauncherPatch[] notes = await feed.ReadLauncherNotesAsync(token);
+            if (notes.Length == 0)
+                return;
+            publishedLauncherNotes = notes;
+            InstallPaths.WriteJson(profile.LauncherNotesCache, notes);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException
+            or HttpRequestException or OperationCanceledException)
+        {
+            if (!token.IsCancellationRequested)
+                profile.Log(error);
+        }
+    }
+
     private void ReadInstalled()
     {
         current = null;
@@ -278,6 +313,7 @@ public partial class MainWindow : Window
             TransferBar.IsIndeterminate = true;
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
             limit.CancelAfter(TimeSpan.FromSeconds(direct && !IsVisible ? 4 : 12));
+            Task launcherNotes = IsVisible ? RefreshLauncherNotesAsync(limit.Token) : Task.CompletedTask;
             try
             {
                 byte[] signed = await feed.ReadAsync(limit.Token);
@@ -299,6 +335,7 @@ public partial class MainWindow : Window
                 showConnectionWarning = true;
                 profile.Log(error);
             }
+            await launcherNotes;
             RenderNotes();
         });
         if (showConnectionWarning && !closing && IsVisible)
