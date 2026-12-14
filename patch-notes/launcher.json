@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.19",
+    "published": "2026-12-14",
+    "portuguese": [
+      "O launcher e o instalador agora usam o ícone TLT em pixel art."
+    ],
+    "english": [
+      "The launcher and installer now use the TLT pixel-art icon."
+    ]
+  },
+  {
     "version": "1.1.18",
     "published": "2026-12-14",
     "portuguese": [
@@ -109,16 +119,6 @@
     ],
     "english": [
       "The game build for releases is triggered only by pushes to main."
-    ]
-  },
-  {
-    "version": "1.1.7",
-    "published": "2026-12-13",
-    "portuguese": [
-      "O GitHub Actions gera e publica as atualizações do launcher. Quando os arquivos do jogo continuam iguais, a publicação reaproveita a versão já verificada."
-    ],
-    "english": [
-      "GitHub Actions builds and publishes launcher updates. Releases reuse the verified game version when the game files are unchanged."
     ]
   }
 ]
