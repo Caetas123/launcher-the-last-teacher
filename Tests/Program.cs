@@ -44,7 +44,11 @@ try
         Release roundTrip = SignedRelease.Verify(SignedRelease.Sign(launcherOnly, signing), key, Channel);
         Need(!roundTrip.OffersGameUpdateAfter(a), "launcher-only changes prompted a game update");
         Need(roundTrip.GamePatches().Single().Commit == a.Notes.Commit, "launcher notes appeared in the game history");
-        Need(roundTrip.LauncherHistory?.Single().Version == "1.1.0", "launcher version was not preserved");
+        LauncherPatch restoredPatch = roundTrip.LauncherHistory!.Single();
+        Need(restoredPatch.Version == interfacePatch.Version, "launcher version was not preserved");
+        Need(restoredPatch.Portuguese.SequenceEqual(interfacePatch.Portuguese)
+            && restoredPatch.English.SequenceEqual(interfacePatch.English),
+            "bilingual launcher notes changed when reading the signed manifest");
         Release newGame = launcherOnly with { Notes = b.Notes with { GameVersion = "1.0.1", GameChanged = true } };
         Need(newGame.OffersGameUpdateAfter(a), "new game version was not offered");
         Need(newGame.GamePatches().Count() == 2, "distinct game versions were merged");
