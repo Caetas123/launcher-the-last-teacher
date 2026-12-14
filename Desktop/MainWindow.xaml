@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:chrome="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="The Last Teacher Launcher" Width="1110" Height="720" MinWidth="790" MinHeight="570"
-        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
         Background="{StaticResource Shell}" Foreground="{StaticResource Ink}"
         FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">

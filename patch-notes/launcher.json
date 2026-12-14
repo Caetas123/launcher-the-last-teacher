@@ -3,10 +3,10 @@
     "version": "1.1.18",
     "published": "2026-12-14",
     "portuguese": [
-      "A janela do launcher agora tem botões para minimizar, maximizar, restaurar e fechar."
+      "A janela do launcher agora tem botões para minimizar, maximizar, restaurar e fechar. Ao maximizar, o botão Jogar continua visível acima da barra de tarefas."
     ],
     "english": [
-      "The launcher window now has buttons to minimize, maximize, restore and close it."
+      "The launcher window now has buttons to minimize, maximize, restore and close it. The Play button stays visible above the taskbar when the window is maximized."
     ]
   },
   {
