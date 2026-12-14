@@ -12,6 +12,29 @@ Launcher Windows x64 de The Last Teacher. Para instalar, use a versão mais rece
 
 ## Publicação
 
-Abra os PRs em `Developer` e promova para `main` depois que os testes passarem. Um push em `main` gera o instalador em um runner hospedado e publica o executável, as notas do launcher e o SHA-256. Para uma nova versão, atualize `launcher-version.txt` e adicione uma entrada bilíngue no início de `patch-notes/launcher.json`, mantendo até 12 entradas no catálogo.
+Abra os PRs em `Developer` e promova para `main` depois que os testes passarem. Um push em `main` gera o instalador em um runner hospedado e publica o executável, as notas do launcher e o SHA-256.
 
 As notas do jogo vêm do manifesto da release do jogo. As notas do launcher vêm da própria release do instalador, com as notas embarcadas disponíveis quando a consulta falhar. Ao instalar uma versão nova por cima da anterior, são preservados os dados do jogador e a pasta do jogo.
+
+## Notas do launcher / Launcher patch notes
+
+### Português (Brasil)
+
+1. Em [`launcher-version.txt`](launcher-version.txt), informe a nova versão no formato `MAJOR.MINOR.PATCH`, como `1.1.10`.
+2. Adicione uma entrada no início de [`patch-notes/launcher.json`](patch-notes/launcher.json). Use o mesmo número em `version`, a data da release em `published` (`AAAA-MM-DD`) e as listas `portuguese` (PT-BR) e `english` com os mesmos itens traduzidos. Mantenha até as 12 versões mais recentes.
+3. Inclua os dois arquivos no PR para `Developer` junto com as mudanças do launcher. Após os testes e a promoção para `main`, a publicação envia as notas para a release do instalador e para a aba **Launcher**.
+
+### English
+
+1. Set the new version in [`launcher-version.txt`](launcher-version.txt) using `MAJOR.MINOR.PATCH`, such as `1.1.10`.
+2. Add an entry at the top of [`patch-notes/launcher.json`](patch-notes/launcher.json). Use the same number for `version`, the release date for `published` (`YYYY-MM-DD`), and matching entries in `portuguese` (Brazilian Portuguese) and `english`. Keep up to 12 of the most recent versions.
+3. Include both files with the launcher changes in your PR to `Developer`. After testing and promoting to `main`, publishing sends the notes to the installer release and the **Launcher** tab.
+
+```json
+{
+  "version": "1.1.10",
+  "published": "2027-01-15",
+  "portuguese": ["O progresso do download também mostra o tamanho total da atualização."],
+  "english": ["Download progress now also shows the total update size."]
+}
+```
