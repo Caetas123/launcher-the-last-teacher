@@ -14,7 +14,7 @@ Launcher Windows x64 de The Last Teacher. Para instalar, use a versão mais rece
 
 Abra os PRs em `Developer` e promova para `main` depois que os testes passarem. O workflow **Windows launcher** decide quais etapas executar pelos arquivos alterados.
 
-- Alterações apenas no `README.md` ou em `docs/` ficam fora do workflow.
+- Alterações apenas no `README.md` ou em `docs/` ficam fora do workflow. Nesses casos, é esperado que o commit não tenha uma execução na aba **Actions**.
 - Alterações em `Tests/` rodam os testes. Alterações em `ReleaseTool/` compilam a ferramenta de empacotamento.
 - Alterações em `Desktop/`, no instalador ou nas notas e versão do launcher geram o instalador. Alterações em `Core/` ou nas configurações compartilhadas passam pelas três etapas.
 - Em `main`, a release é publicada quando os arquivos que entram na distribuição mudam. O workflow confere a versão antes de montar o instalador. A release inclui o executável, o catálogo de notas e o SHA-256.
