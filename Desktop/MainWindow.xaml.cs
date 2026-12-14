@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -19,6 +20,8 @@ namespace LastTeacher.Desktop;
 public partial class MainWindow : Window
 {
     private enum PlayResult { Interrupted, NeedsRepair, StartupFailed, Started }
+    private enum StartupFailureKind { GameExited, Windows, Launcher }
+    private sealed record StartupFailure(StartupFailureKind Kind, int Code);
 
     private readonly Profile profile;
     private readonly ReleaseFeed feed;
@@ -526,7 +529,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        PlayResult result = await TryPlayAsync(verifyInstallation);
+        (PlayResult result, _) = await TryPlayAsync(verifyInstallation);
         if (closing)
             return;
         if (result is PlayResult.NeedsRepair or PlayResult.StartupFailed)
@@ -547,13 +550,15 @@ public partial class MainWindow : Window
                 return;
             }
 
-            result = await TryPlayAsync(verifyInstallation: false);
-            if (result == PlayResult.StartupFailed && !closing)
+            var retry = await TryPlayAsync(verifyInstallation: false);
+            result = retry.Result;
+            if (retry.Failure is { } failure && !closing && current is { } installed)
             {
                 Ask(T("O jogo não abriu", "The game did not open"),
-                    T("Verificamos os arquivos e o jogo ainda não abriu. Reinicie o computador e tente jogar novamente.",
-                        "We checked the files and the game still could not open. Restart your computer and try playing again."),
-                    "OK");
+                    T("Verificamos os arquivos e o jogo ainda não abriu. Reinicie o computador e tente jogar novamente. Se o problema continuar, copie os detalhes e envie à equipe do jogo.",
+                        "We checked the files and the game still could not open. Restart your computer and try again. If the problem continues, copy the details and send them to the game team."),
+                    FormatStartupReport(installed.Release.GameVersion, failure),
+                    [T("Copiar detalhes do erro", "Copy error details"), "OK"]);
             }
         }
 
@@ -561,12 +566,32 @@ public partial class MainWindow : Window
             Close();
     }
 
-    private async Task<PlayResult> TryPlayAsync(bool verifyInstallation)
+    private string FormatStartupReport(string gameVersion, StartupFailure failure)
+    {
+        (string code, string summary) = failure.Kind switch
+        {
+            StartupFailureKind.GameExited => ("GAME_EXITED",
+                T("O jogo fechou antes de abrir a janela.", "The game closed before opening its window.")),
+            StartupFailureKind.Windows => ("WINDOWS_START_ERROR",
+                T("O Windows não conseguiu iniciar o jogo.", "Windows could not start the game.")),
+            _ => ("GAME_START_ERROR",
+                T("Falha ao iniciar o jogo.", "The game could not start."))
+        };
+        return string.Join(Environment.NewLine,
+            T("The Last Teacher — Falha ao abrir o jogo", "The Last Teacher — Game startup failure"),
+            T($"Versão do jogo: {gameVersion}", $"Game version: {gameVersion}"),
+            T($"Versão do launcher: {LauncherVersion}", $"Launcher version: {LauncherVersion}"),
+            T($"Falha: {summary}", $"Failure: {summary}"),
+            T($"Código: {code} (0x{failure.Code:X8})", $"Code: {code} (0x{failure.Code:X8})"));
+    }
+
+    private async Task<(PlayResult Result, StartupFailure? Failure)> TryPlayAsync(bool verifyInstallation)
     {
         InstalledGame? installed = current;
         if (installed is null)
-            return PlayResult.Interrupted;
+            return (PlayResult.Interrupted, null);
         PlayResult result = PlayResult.Interrupted;
+        StartupFailure? failure = null;
         await RunAsync(T("Abrindo o jogo…", "Starting the game…"), async token =>
         {
             TransferBar.IsIndeterminate = true;
@@ -592,7 +617,11 @@ public partial class MainWindow : Window
                 {
                     game.Refresh();
                     if (game.HasExited)
-                        throw new IOException($"The game exited before opening its window (exit code {game.ExitCode}).");
+                    {
+                        int exitCode = game.ExitCode;
+                        failure = new StartupFailure(StartupFailureKind.GameExited, exitCode);
+                        throw new IOException($"The game exited before opening its window (exit code {exitCode}).");
+                    }
                     if (game.MainWindowHandle != IntPtr.Zero
                         && string.Equals(game.MainWindowTitle, title, StringComparison.OrdinalIgnoreCase))
                         break;
@@ -604,10 +633,13 @@ public partial class MainWindow : Window
                                           or UnauthorizedAccessException)
             {
                 profile.Log(error);
+                failure ??= error is Win32Exception native
+                    ? new StartupFailure(StartupFailureKind.Windows, native.NativeErrorCode)
+                    : new StartupFailure(StartupFailureKind.Launcher, error.HResult);
                 result = PlayResult.StartupFailed;
             }
         });
-        return result;
+        return (result, failure);
     }
 
     private void RefreshMotion()
@@ -619,9 +651,13 @@ public partial class MainWindow : Window
             animation.Stop();
     }
 
-    private int Ask(string title, string content, params string[] buttons)
+    private int Ask(string title, string content, params string[] buttons) =>
+        Ask(title, content, null, buttons);
+
+    private int Ask(string title, string content, string? report, string[] buttons)
     {
-        PixelDialog dialog = NewDialog(title, buttons.Length == 3 ? 760 : 485);
+        bool canCopy = report is not null;
+        PixelDialog dialog = NewDialog(title, buttons.Length == 3 ? 760 : canCopy ? 570 : 485);
         StackPanel panel = dialog.DialogBody;
         if (buttons.Length == 3)
         {
@@ -642,27 +678,63 @@ public partial class MainWindow : Window
             Foreground = (Brush)FindResource("MutedInk"), Margin = new Thickness(0, 11, 0, 18)
         });
         var actions = new UniformGrid { Columns = buttons.Length, HorizontalAlignment = HorizontalAlignment.Center };
+        TextBlock? feedback = canCopy ? new TextBlock
+        {
+            Style = (Style)FindResource("SmallText"),
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 10, 0, 0),
+            Visibility = Visibility.Collapsed
+        } : null;
+        if (feedback is not null)
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(feedback,
+                System.Windows.Automation.AutomationLiveSetting.Polite);
+
         int choice = -1;
         for (int i = 0; i < buttons.Length; i++)
         {
             int result = i;
+            bool copyButton = canCopy && i == 0;
+            bool primary = canCopy ? !copyButton : i == 0;
             var button = new Button
             {
                 Content = new TextBlock { Text = buttons[i], TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
-                Style = (Style)FindResource(i == 0 ? "PrimaryButton" : "QuietButton"),
-                IsDefault = i == 0, IsCancel = buttons.Length > 1 && i == buttons.Length - 1,
-                Margin = new Thickness(4, 3, 4, 0), Width = buttons.Length == 3 ? 224 : 147, MinHeight = 50,
+                Style = (Style)FindResource(primary ? "PrimaryButton" : "QuietButton"),
+                IsDefault = primary, IsCancel = buttons.Length > 1 && i == buttons.Length - 1,
+                Margin = new Thickness(4, 3, 4, 0),
+                Width = canCopy ? 244 : buttons.Length == 3 ? 224 : 147, MinHeight = 50,
                 Padding = new Thickness(8)
             };
             System.Windows.Automation.AutomationProperties.SetName(button, buttons[i]);
-            button.Click += (_, _) => { choice = result; dialog.DialogResult = true; };
+            if (copyButton && report is not null && feedback is not null)
+                button.Click += (_, _) => CopyStartupReport(report, feedback);
+            else
+                button.Click += (_, _) => { choice = result; dialog.DialogResult = true; };
             actions.Children.Add(button);
         }
         panel.Children.Add(actions);
+        if (feedback is not null)
+            panel.Children.Add(feedback);
         asking = true;
         try { dialog.ShowDialog(); }
         finally { asking = false; }
         return choice;
+    }
+
+    private void CopyStartupReport(string report, TextBlock feedback)
+    {
+        try
+        {
+            Clipboard.SetText(report);
+            feedback.Text = T("Detalhes copiados. Cole a mensagem no canal de suporte da equipe.",
+                "Details copied. Paste the message when contacting the game team.");
+        }
+        catch (ExternalException error)
+        {
+            profile.Log(error);
+            feedback.Text = T("Não foi possível copiar. Tente novamente.",
+                "Could not copy. Please try again.");
+        }
+        feedback.Visibility = Visibility.Visible;
     }
 
     private TextBlock PixelHeading(string text) => new()
