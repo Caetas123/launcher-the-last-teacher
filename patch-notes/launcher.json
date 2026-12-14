@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.18",
+    "published": "2026-12-14",
+    "portuguese": [
+      "A janela do launcher agora tem botões para minimizar, maximizar, restaurar e fechar."
+    ],
+    "english": [
+      "The launcher window now has buttons to minimize, maximize, restore and close it."
+    ]
+  },
+  {
     "version": "1.1.17",
     "published": "2026-12-14",
     "portuguese": [
@@ -109,20 +119,6 @@
     ],
     "english": [
       "GitHub Actions builds and publishes launcher updates. Releases reuse the verified game version when the game files are unchanged."
-    ]
-  },
-  {
-    "version": "1.1.6",
-    "published": "2026-12-13",
-    "portuguese": [
-      "As notas da mesma versão do jogo aparecem juntas, sem repetir itens.",
-      "O resultado do reparo de arquivos aparece em uma janela.",
-      "As releases do GitHub mostram as versões do jogo e do launcher no título."
-    ],
-    "english": [
-      "Patch notes for the same game version appear together without repeated entries.",
-      "File repair results appear in a dialog.",
-      "GitHub releases show the game and launcher versions in the title."
     ]
   }
 ]

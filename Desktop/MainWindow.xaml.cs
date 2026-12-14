@@ -47,6 +47,7 @@ public partial class MainWindow : Window
         this.feed = feed;
         this.direct = direct;
         InitializeComponent();
+        StateChanged += (_, _) => RefreshMaximizeButton();
         for (int index = 0; index < 14; index++)
             frames.Add(new BitmapImage(new Uri($"pack://application:,,,/Media/combat-{index:00}.png")));
         Combat.Source = frames[0];
@@ -150,6 +151,9 @@ public partial class MainWindow : Window
     {
         AppVersionLabel.Text = $"Launcher {LauncherVersion}";
         SettingsButton.Content = T("Configurações", "Settings");
+        MinimizeButton.ToolTip = T("Minimizar", "Minimize");
+        CloseButton.ToolTip = T("Fechar", "Close");
+        RefreshMaximizeButton();
         NotesHeading.Text = T("Notas de atualização", "Patch notes");
         GameTab.Header = T("Jogo", "Game");
         LauncherTab.Header = "Launcher";
@@ -163,6 +167,13 @@ public partial class MainWindow : Window
         PlayButton.Width = UpdateButton.Width = showBothActions ? 228 : double.NaN;
         CancelButton.Content = T("Cancelar operação", "Cancel operation");
         RefreshMotion();
+    }
+
+    private void RefreshMaximizeButton()
+    {
+        bool maximized = WindowState == WindowState.Maximized;
+        MaximizeButton.Content = maximized ? "\uE923" : "\uE922";
+        MaximizeButton.ToolTip = maximized ? T("Restaurar", "Restore") : T("Maximizar", "Maximize");
     }
 
     private bool UpdateAvailable => available is not null &&
@@ -882,6 +893,18 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { DisplayError(error); }
     }
+
+    private void MinimizeClicked(object sender, RoutedEventArgs args) => SystemCommands.MinimizeWindow(this);
+
+    private void MaximizeClicked(object sender, RoutedEventArgs args)
+    {
+        if (WindowState == WindowState.Maximized)
+            SystemCommands.RestoreWindow(this);
+        else
+            SystemCommands.MaximizeWindow(this);
+    }
+
+    private void CloseClicked(object sender, RoutedEventArgs args) => Close();
 
     private async void PlayClicked(object sender, RoutedEventArgs args) => await PlayAsync(closeOnSuccess: false);
     private async void UpdateClicked(object sender, RoutedEventArgs args) => await UpdateAsync(playWhenReady: false);
