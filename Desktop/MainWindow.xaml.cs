@@ -22,7 +22,7 @@ public partial class MainWindow : Window
 
     private readonly Profile profile;
     private readonly ReleaseFeed feed;
-    private readonly bool direct;
+    private bool direct;
     private readonly LauncherPatch[] bundledLauncherNotes = ReadLauncherNotes();
     private LauncherPatch[] publishedLauncherNotes = [];
     private static readonly string LauncherVersion = Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
@@ -117,6 +117,23 @@ public partial class MainWindow : Window
 
     private string T(string portuguese, string english) => profile.IsEnglish ? english : portuguese;
 
+    internal void ShowExistingWindow()
+    {
+        if (closing)
+            return;
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+
+        Window? dialog = Application.Current.Windows.OfType<Window>()
+            .LastOrDefault(window => window != this && window.IsVisible);
+        if (dialog is null && !IsVisible)
+        {
+            direct = false;
+            ShowLauncher();
+        }
+        LauncherActivation.BringToForeground(dialog ?? this);
+    }
+
     private void ShowLauncher()
     {
         if (!IsVisible)
@@ -137,8 +154,10 @@ public partial class MainWindow : Window
             ? T("Jogar sem atualizar", "Play without updating")
             : corrupted ? T("Reparar para jogar", "Repair to play") : T("Jogar", "Play");
         UpdateButton.Content = current is null ? T("Instalar jogo", "Install game") : T("Atualizar", "Update");
-        PlayButton.Style = (Style)FindResource(UpdateAvailable ? "SkipUpdateButton" : "PrimaryButton");
-        PlayButton.MinWidth = UpdateAvailable ? 0 : 124;
+        bool showBothActions = current is not null && UpdateAvailable;
+        PlayButton.Style = (Style)FindResource(showBothActions ? "QuietButton" : "PrimaryButton");
+        PlayButton.MinWidth = 124;
+        PlayButton.Width = UpdateButton.Width = showBothActions ? 228 : double.NaN;
         CancelButton.Content = T("Cancelar operação", "Cancel operation");
         RefreshMotion();
     }
@@ -603,7 +622,7 @@ public partial class MainWindow : Window
 
     private int Ask(string title, string content, params string[] buttons)
     {
-        PixelDialog dialog = NewDialog(title, buttons.Length == 3 ? 640 : 485);
+        PixelDialog dialog = NewDialog(title, buttons.Length == 3 ? 760 : 485);
         StackPanel panel = dialog.DialogBody;
         if (buttons.Length == 3)
         {
@@ -633,7 +652,7 @@ public partial class MainWindow : Window
                 Content = new TextBlock { Text = buttons[i], TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
                 Style = (Style)FindResource(i == 0 ? "PrimaryButton" : "QuietButton"),
                 IsDefault = i == 0, IsCancel = buttons.Length > 1 && i == buttons.Length - 1,
-                Margin = new Thickness(4, 3, 4, 0), Width = buttons.Length == 3 ? 178 : 147, MinHeight = 50,
+                Margin = new Thickness(4, 3, 4, 0), Width = buttons.Length == 3 ? 224 : 147, MinHeight = 50,
                 Padding = new Thickness(8)
             };
             System.Windows.Automation.AutomationProperties.SetName(button, buttons[i]);
