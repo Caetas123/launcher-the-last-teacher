@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.12",
+    "published": "2026-12-14",
+    "portuguese": [
+      "Se o jogo continuar sem abrir, use Copiar detalhes do erro para enviar o diagnóstico à equipe."
+    ],
+    "english": [
+      "If the game still does not open, use Copy error details to share a report with the game team."
+    ]
+  },
+  {
     "version": "1.1.11",
     "published": "2026-12-14",
     "portuguese": [
@@ -121,18 +131,6 @@
     ],
     "english": [
       "Aligned the installed version indicator and simplified the main header."
-    ]
-  },
-  {
-    "version": "1.1.0",
-    "published": "2026-12-12",
-    "portuguese": [
-      "O jogo e o launcher agora têm versões próprias e abas separadas para suas notas.",
-      "O cabeçalho, as configurações e a escolha antes de jogar foram refeitos com a identidade visual em pixel art."
-    ],
-    "english": [
-      "The game and launcher now have their own versions and separate patch notes tabs.",
-      "The header, settings, and update prompt were redesigned to match the game's pixel art."
     ]
   }
 ]
