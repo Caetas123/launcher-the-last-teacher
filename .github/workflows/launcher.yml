@@ -3,14 +3,64 @@ name: Windows launcher
 on:
   pull_request:
     branches: [Developer, main]
+    paths-ignore: [README.md, 'docs/**']
   push:
     branches: [main]
+    paths-ignore: [README.md, 'docs/**']
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      test: ${{ steps.changes.outputs.test }}
+      release-tool: ${{ steps.changes.outputs.release-tool }}
+      installer: ${{ steps.changes.outputs.installer }}
+      release-inputs: ${{ steps.changes.outputs.release-inputs }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            patch-notes
+      - name: Plan the checks and installer build
+        id: changes
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 -B scripts/test_workflow_plan.py
+          python3 -B scripts/plan_workflow.py
+      - name: Validate launcher version and bilingual notes
+        if: steps.changes.outputs.installer == 'true'
+        shell: pwsh
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+          RELEASE_INPUTS: ${{ steps.changes.outputs.release-inputs }}
+        run: |
+          $version = (Get-Content -LiteralPath launcher-version.txt -Raw).Trim()
+          $catalog = Get-Content -LiteralPath patch-notes/launcher.json -Raw | ConvertFrom-Json
+          if ($version -cnotmatch '^\d+\.\d+\.\d+$' -or $catalog[0].version -cne $version -or
+              -not $catalog[0].portuguese -or -not $catalog[0].english) {
+            throw 'The launcher version and bilingual notes must agree.'
+          }
+          if ($env:TARGET_BRANCH -eq 'main' -and $env:RELEASE_INPUTS -eq 'true') {
+            $tag = "refs/tags/launcher-v$version"
+            $published = git rev-parse --verify --quiet "$tag^{commit}"
+            if ($LASTEXITCODE -notin (0, 1)) { throw 'Could not check the launcher release tag.' }
+            if ($published -and $published -ne $env:GITHUB_SHA) {
+              throw 'Bump the launcher version before publishing changes.'
+            }
+          }
+          exit 0
+
   windows:
+    needs: plan
+    if: needs.plan.outputs.test == 'true' || needs.plan.outputs.release-tool == 'true' || needs.plan.outputs.installer == 'true'
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -21,10 +71,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Test installation, updates and repair
+        if: needs.plan.outputs.test == 'true'
         run: dotnet run --project Tests -c Release
       - name: Build the shared game release tool
+        if: needs.plan.outputs.release-tool == 'true'
         run: dotnet build ReleaseTool -c Release
       - name: Build the Windows installer
+        if: needs.plan.outputs.installer == 'true'
         shell: pwsh
         run: |
           $compiler = Join-Path "${env:ProgramFiles(x86)}" 'Inno Setup 6\ISCC.exe'
@@ -34,14 +87,15 @@ jobs:
           }
           ./scripts/build-installer.ps1 -Compiler $compiler
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.plan.outputs.installer == 'true'
         with:
           name: windows-launcher
           path: artifacts/installer/TheLastTeacher-Setup-win-x64.exe
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.plan.outputs.release-inputs == 'true'
+    needs: [plan, windows]
     runs-on: windows-2025
     timeout-minutes: 20
     permissions:
