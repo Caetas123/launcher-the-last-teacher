@@ -12,6 +12,19 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
 {
     public const string Repository = "https://github.com/Caetas123/game-the-last-teacher/releases/";
     private const string LegacyRepository = "https://github.com/Caetas123/TCC/releases/";
+    private const string OriginalGameTag = "game-stable-3-86f2d6ae520e";
+    private static readonly HashSet<string> ConsolidatedGameTags = new(StringComparer.Ordinal)
+    {
+        "game-stable-5-d34b4145c658",
+        "game-stable-8-9e2f24b6be7f",
+        "game-stable-10-6bd99a65c243",
+        "game-stable-12-6211bd9c3d5b",
+        "game-stable-14-7581e2d7da0d",
+        "game-stable-16-3e3b8acfbcdf",
+        "game-stable-22-3c71d07e5c58",
+        "game-stable-26-c679204121f9",
+        "game-stable-30-f28715aac6e3"
+    };
     private static readonly Uri LauncherReleases = new("https://github.com/Caetas123/launcher-the-last-teacher/releases/");
     private static readonly Uri LauncherTagFiles = new("https://raw.githubusercontent.com/Caetas123/launcher-the-last-teacher/refs/tags/");
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
@@ -84,7 +97,11 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
     public async Task DownloadAsync(Release release, Block block, string path, Action<int> transferred,
         CancellationToken token)
     {
-        string relative = $"download/{release.Tag}/{block.Asset}";
+        // Old installations keep their signed manifest. The original release now supplies their blocks.
+        string tag = release.Tag;
+        if (ConsolidatedGameTags.Contains(tag))
+            tag = OriginalGameTag;
+        string relative = $"download/{tag}/{block.Asset}";
         for (int attempt = 0;; attempt++)
         {
             token.ThrowIfCancellationRequested();

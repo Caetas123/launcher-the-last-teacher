@@ -4,9 +4,9 @@ using System.Text;
 using System.Text.Json;
 using LastTeacher;
 
-internal static class LauncherNotesFeedTests
+internal static class ReleaseFeedTests
 {
-    public static async Task RunAsync()
+    public static async Task RunAsync(string directory)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var server = new TcpListener(IPAddress.Loopback, 0);
@@ -38,6 +38,30 @@ internal static class LauncherNotesFeedTests
         await invalidRedirect;
 
         Console.WriteLine("PASS launcher notes follow published tags before an update, with no release attachment.");
+
+        string archiveTag = "game-stable-3-86f2d6ae520e";
+        (long Number, string Commit, string? Version, string ExpectedTag)[] releases =
+        [
+            (3, "86f2d6ae520e777465814c873a7e3a87178c9b5f", null, archiveTag),
+            (5, "d34b4145c658f43bcd16541c97f3157b3733b439", null, archiveTag),
+            (30, "f28715aac6e39540570122a648e5bc0ce2e456d6", "1.0.0", archiveTag),
+            (49191078055, "5092beea92f2569eee3cbf2f75e6f4bccf6e6fa2", "1.0.1", "game-stable-49191078055-5092beea92f2")
+        ];
+        const string payload = "block response";
+        Block block = new(new string('0', 64), payload.Length, payload.Length);
+        foreach (var (number, commit, version, expectedTag) in releases)
+        {
+            Patch notes = new(commit, "2026-12-14", ["Notas"], ["Notes"], version);
+            Release release = new(1, "stable", number, Release.GameExecutable, notes, [], []);
+            Task response = RespondAsync(server, $"GET /download/{expectedTag}/{block.Asset}",
+                "200 OK", "", payload, timeout.Token);
+            string path = Path.Combine(directory, $"game-block-{number}.br");
+            await feed.DownloadAsync(release, block, path, _ => { }, timeout.Token);
+            await response;
+            if (await File.ReadAllTextAsync(path, timeout.Token) != payload)
+                throw new InvalidOperationException($"Wrong repair block for {release.Tag}.");
+        }
+        Console.WriteLine("PASS legacy repairs fetch blocks from the original release, and current releases use their own assets.");
     }
 
     private static async Task ServeReleaseAsync(TcpListener server, string tagVersion, string catalogVersion,
