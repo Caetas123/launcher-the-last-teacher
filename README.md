@@ -43,3 +43,5 @@ As notas do jogo vêm do manifesto da release do jogo. As notas do launcher vêm
   "english": ["Download progress now also shows the total update size."]
 }
 ```
+
+<!-- Verificação temporária do filtro de documentação do GitHub Actions. -->
