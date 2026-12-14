@@ -21,7 +21,7 @@ try
     }
     else
     {
-        await LauncherNotesFeedTests.RunAsync();
+        await ReleaseFeedTests.RunAsync(temp);
 
         using RSA signing = RSA.Create(2048);
         string key = signing.ExportSubjectPublicKeyInfoPem();
