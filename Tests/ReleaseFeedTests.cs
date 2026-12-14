@@ -40,12 +40,15 @@ internal static class ReleaseFeedTests
         Console.WriteLine("PASS launcher notes follow published tags before an update, with no release attachment.");
 
         string archiveTag = "game-stable-3-86f2d6ae520e";
+        string game101Tag = "game-stable-49191078055-5092beea92f2";
         (long Number, string Commit, string? Version, string ExpectedTag)[] releases =
         [
             (3, "86f2d6ae520e777465814c873a7e3a87178c9b5f", null, archiveTag),
             (5, "d34b4145c658f43bcd16541c97f3157b3733b439", null, archiveTag),
             (30, "f28715aac6e39540570122a648e5bc0ce2e456d6", "1.0.0", archiveTag),
-            (49191078055, "5092beea92f2569eee3cbf2f75e6f4bccf6e6fa2", "1.0.1", "game-stable-49191078055-5092beea92f2")
+            (49187488151, "022756f7c056a3f3ec97bf63ad8958ad4b22661a", "1.0.1", game101Tag),
+            (49191078055, "5092beea92f2569eee3cbf2f75e6f4bccf6e6fa2", "1.0.1", game101Tag),
+            (50000000000, "1111111111111111111111111111111111111111", "1.0.2", "game-stable-50000000000-111111111111")
         ];
         const string payload = "block response";
         Block block = new(new string('0', 64), payload.Length, payload.Length);
@@ -61,7 +64,7 @@ internal static class ReleaseFeedTests
             if (await File.ReadAllTextAsync(path, timeout.Token) != payload)
                 throw new InvalidOperationException($"Wrong repair block for {release.Tag}.");
         }
-        Console.WriteLine("PASS legacy repairs fetch blocks from the original release, and current releases use their own assets.");
+        Console.WriteLine("PASS repair downloads use the retained game releases, and unmapped releases use their own assets.");
     }
 
     private static async Task ServeReleaseAsync(TcpListener server, string tagVersion, string catalogVersion,
