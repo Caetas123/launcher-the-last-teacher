@@ -133,7 +133,7 @@ public sealed record Release(int Schema, string Channel, long Number, string Ent
         }
     }
 
-    private static bool IsVersion(string value) =>
+    internal static bool IsVersion(string value) =>
         value.Length <= 24 && Version.TryParse(value, out Version? version) && version.Build >= 0
         && version.Revision < 0 && version.ToString(3) == value;
 
