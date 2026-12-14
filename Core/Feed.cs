@@ -13,6 +13,8 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
     public const string Repository = "https://github.com/Caetas123/game-the-last-teacher/releases/";
     private const string LegacyRepository = "https://github.com/Caetas123/TCC/releases/";
     private const string OriginalGameTag = "game-stable-3-86f2d6ae520e";
+    private const string FirstGame101Tag = "game-stable-49187488151-022756f7c056";
+    private const string Game101RepairTag = "game-stable-49191078055-5092beea92f2";
     private static readonly HashSet<string> ConsolidatedGameTags = new(StringComparer.Ordinal)
     {
         "game-stable-5-d34b4145c658",
@@ -97,10 +99,13 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
     public async Task DownloadAsync(Release release, Block block, string path, Action<int> transferred,
         CancellationToken token)
     {
-        // Old installations keep their signed manifest. The original release now supplies their blocks.
-        string tag = release.Tag;
-        if (ConsolidatedGameTags.Contains(tag))
-            tag = OriginalGameTag;
+        // Old installations retain the signed manifest and use the matching blocks on a retained release.
+        string tag = release.Tag switch
+        {
+            FirstGame101Tag => Game101RepairTag,
+            string legacyTag when ConsolidatedGameTags.Contains(legacyTag) => OriginalGameTag,
+            string publishedTag => publishedTag
+        };
         string relative = $"download/{tag}/{block.Asset}";
         for (int attempt = 0;; attempt++)
         {
