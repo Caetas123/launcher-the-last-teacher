@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.16",
+    "published": "2026-12-14",
+    "portuguese": [
+      "O reparo da primeira distribuição do jogo 1.0.1 agora usa os arquivos da publicação 1.0.1 mais recente. Se você instalou a primeira distribuição, atualize o launcher para continuar podendo reparar os arquivos."
+    ],
+    "english": [
+      "File repair for the first game 1.0.1 build now uses the files from the newer 1.0.1 release. If you installed the first build, update the launcher to keep file repair working."
+    ]
+  },
+  {
     "version": "1.1.15",
     "published": "2026-12-14",
     "portuguese": [
@@ -117,18 +127,6 @@
       "The game version appears in the lower right corner.",
       "If the update check fails, a dialog asks you to check your internet connection.",
       "Installation, download, and repair progress is displayed in MB."
-    ]
-  },
-  {
-    "version": "1.1.4",
-    "published": "2026-12-13",
-    "portuguese": [
-      "O rodapé ficou mais limpo quando o jogo está em dia.",
-      "Sem conexão, o launcher indica se você pode jogar ou se precisa de internet para instalar."
-    ],
-    "english": [
-      "Simplified the footer when the game is up to date.",
-      "When offline, the launcher tells you whether you can play or need an internet connection to install."
     ]
   }
 ]
