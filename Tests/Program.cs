@@ -35,6 +35,8 @@ try
         byte[] second = SignedRelease.Sign(b, signing);
         Need(a.GameVersion == "1.0.0" && b.OffersGameUpdateAfter(a), "legacy build version lost compatibility");
         LauncherPatch interfacePatch = new("1.1.0", "2026-12-12", ["Notas do launcher"], ["Launcher notes"]);
+        Need(interfacePatch.Portuguese.Length == interfacePatch.English.Length, "temporary workflow check failed");
+        Console.WriteLine("PASS isolated workflow check for launcher tests");
         Release launcherOnly = b with
         {
             Notes = b.Notes with { GameVersion = "1.0.0", GameChanged = false },
