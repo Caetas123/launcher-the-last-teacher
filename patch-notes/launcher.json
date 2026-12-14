@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.17",
+    "published": "2026-12-14",
+    "portuguese": [
+      "Se a publicação original do jogo sair do ar, o reparo busca os blocos em um acervo separado e verifica a integridade antes de restaurar os arquivos."
+    ],
+    "english": [
+      "If the original game release is unavailable, repair fetches the required blocks from a separate archive and verifies them before restoring the files."
+    ]
+  },
+  {
     "version": "1.1.16",
     "published": "2026-12-14",
     "portuguese": [
@@ -113,20 +123,6 @@
       "Patch notes for the same game version appear together without repeated entries.",
       "File repair results appear in a dialog.",
       "GitHub releases show the game and launcher versions in the title."
-    ]
-  },
-  {
-    "version": "1.1.5",
-    "published": "2026-12-13",
-    "portuguese": [
-      "A versão do jogo aparece no canto inferior direito.",
-      "Se a busca por atualizações falhar, uma janela orienta você a verificar a conexão com a internet.",
-      "O progresso de instalação, download e reparo é exibido em MB."
-    ],
-    "english": [
-      "The game version appears in the lower right corner.",
-      "If the update check fails, a dialog asks you to check your internet connection.",
-      "Installation, download, and repair progress is displayed in MB."
     ]
   }
 ]

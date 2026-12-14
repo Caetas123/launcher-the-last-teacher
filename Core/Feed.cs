@@ -29,6 +29,7 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
     };
     private static readonly Uri LauncherReleases = new("https://github.com/Caetas123/launcher-the-last-teacher/releases/");
     private static readonly Uri LauncherTagFiles = new("https://raw.githubusercontent.com/Caetas123/launcher-the-last-teacher/refs/tags/");
+    private static readonly Uri GameBlockArchive = new("https://raw.githubusercontent.com/Caetas123/game-blocks-the-last-teacher/refs/heads/main/");
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
         Timeout = Timeout.InfiniteTimeSpan
@@ -114,7 +115,7 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(40));
-                await DownloadOnceAsync(relative, block.CompressedSize, path, transferred, timeout.Token);
+                await DownloadOnceAsync(relative, block, path, transferred, timeout.Token);
                 return;
             }
             catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested
@@ -125,16 +126,17 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
         }
     }
 
-    private async Task DownloadOnceAsync(string relative, int limit, string path, Action<int> transferred,
+    private async Task DownloadOnceAsync(string relative, Block block, string path, Action<int> transferred,
         CancellationToken token)
     {
+        int limit = block.CompressedSize;
         InstallPaths.NoLinks(path);
         long offset = File.Exists(path) ? new FileInfo(path).Length : 0;
         if (offset == limit)
             return;
         if (offset > limit)
             offset = 0;
-        using HttpResponseMessage response = await OpenGameAsync(relative, offset, token);
+        using HttpResponseMessage response = await OpenBlockAsync(relative, block, offset, token);
         response.EnsureSuccessStatusCode();
         if (response.StatusCode == HttpStatusCode.PartialContent)
         {
@@ -162,6 +164,18 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
         }
         if (offset != limit)
             throw new IOException("The download was interrupted.");
+    }
+
+    private async Task<HttpResponseMessage> OpenBlockAsync(string relative, Block block, long offset, CancellationToken token)
+    {
+        HttpResponseMessage response = await OpenGameAsync(relative, offset, token);
+        if (response.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.Gone))
+            return response;
+
+        response.Dispose();
+        Uri archive = testOrigin is null ? GameBlockArchive : new Uri(testOrigin, "archive/");
+        string path = FormattableString.Invariant($"blocks/{block.Sha256[..2]}/{block.Sha256}-{block.CompressedSize}.br");
+        return await OpenAsync(new Uri(archive, path), offset, token);
     }
 
     private async Task<HttpResponseMessage> OpenGameAsync(string relative, long offset, CancellationToken token)
@@ -204,6 +218,8 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
             && (uri.Host == "github.com"
                 && (uri.AbsolutePath.StartsWith("/Caetas123/game-the-last-teacher/releases/", StringComparison.Ordinal)
                     || uri.AbsolutePath.StartsWith("/Caetas123/TCC/releases/", StringComparison.Ordinal))
+                || uri.Host == GameBlockArchive.Host
+                    && uri.AbsolutePath.StartsWith(GameBlockArchive.AbsolutePath + "blocks/", StringComparison.Ordinal)
                 || uri.Host is "release-assets.githubusercontent.com" or "objects.githubusercontent.com");
 
     public void Dispose() => http.Dispose();
