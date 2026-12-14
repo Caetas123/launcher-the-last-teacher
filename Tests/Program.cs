@@ -21,6 +21,8 @@ try
     }
     else
     {
+        await LauncherNotesFeedTests.RunAsync();
+
         using RSA signing = RSA.Create(2048);
         string key = signing.ExportSubjectPublicKeyInfoPem();
         string payloadA = Path.Combine(temp, "pack-a");
