@@ -13,8 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
     <Resource Include="Media/*.png" />
-    <Resource Include="../../Assets/Press_Start_2P/PressStart2P-Regular.ttf" Link="Media/Fonts/PressStart2P-Regular.ttf" />
-    <Content Include="../../Assets/Press_Start_2P/OFL.txt" Link="Licenses/Press-Start-2P.txt"
+    <Resource Include="Media/Fonts/PressStart2P-Regular.ttf" />
+    <Content Include="Media/Fonts/OFL.txt" Link="Licenses/Press-Start-2P.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="../patch-notes/launcher.json" LogicalName="LastTeacher.LauncherNotes" />
     <EmbeddedResource Include="$(LauncherPublicKey)" LogicalName="LastTeacher.ReleasePublicKey" />
