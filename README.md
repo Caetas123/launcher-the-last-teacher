@@ -12,7 +12,12 @@ Launcher Windows x64 de The Last Teacher. Para instalar, use a versão mais rece
 
 ## Publicação
 
-Abra os PRs em `Developer` e promova para `main` depois que os testes passarem. Um push em `main` gera o instalador em um runner hospedado e publica o executável, as notas do launcher e o SHA-256.
+Abra os PRs em `Developer` e promova para `main` depois que os testes passarem. O workflow **Windows launcher** decide quais etapas executar pelos arquivos alterados.
+
+- Alterações apenas no `README.md` ou em `docs/` ficam fora do workflow.
+- Alterações em `Tests/` rodam os testes. Alterações em `ReleaseTool/` compilam a ferramenta de empacotamento.
+- Alterações em `Desktop/`, no instalador ou nas notas e versão do launcher geram o instalador. Alterações em `Core/` ou nas configurações compartilhadas passam pelas três etapas.
+- Em `main`, a release é publicada quando os arquivos que entram na distribuição mudam. O workflow confere a versão antes de montar o instalador. A release inclui o executável, o catálogo de notas e o SHA-256.
 
 As notas do jogo vêm do manifesto da release do jogo. As notas do launcher vêm da própria release do instalador, com as notas embarcadas disponíveis quando a consulta falhar. Ao instalar uma versão nova por cima da anterior, são preservados os dados do jogador e a pasta do jogo.
 
