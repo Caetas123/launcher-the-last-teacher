@@ -468,8 +468,7 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             DisplayError(error);
-            result = T("Operação interrompida. Consulte o log do launcher para detalhes.",
-                "Operation interrupted. See the launcher log for details.");
+            result = T("Operação interrompida.", "Operation interrupted.");
         }
         finally
         {
@@ -498,8 +497,8 @@ public partial class MainWindow : Window
                 T("Espaço insuficiente para preparar a instalação.", "Not enough free space to prepare the installation."),
             IOException => T("Não foi possível acessar os arquivos. Verifique a pasta, a conexão e se o jogo está fechado.",
                 "Could not access the files. Check the folder, connection, and whether the game is closed."),
-            _ => T("Não foi possível concluir a operação. Veja os detalhes no log do launcher.",
-                "Could not finish the operation. See the launcher log for details.")
+            _ => T("Feche e abra este aplicativo novamente. Depois, tente repetir a operação.",
+                "Close and reopen this app, then try again.")
         };
         Ask(T("Verifique a instalação", "Check the installation"), detail, "OK");
     }
@@ -551,10 +550,10 @@ public partial class MainWindow : Window
             result = await TryPlayAsync(verifyInstallation: false);
             if (result == PlayResult.StartupFailed && !closing)
             {
-                string failure = T("O jogo ainda não abriu após verificar os arquivos. Consulte o log do launcher.",
-                    "The game still could not open after verifying its files. See the launcher log.");
-                RenderStatus(failure);
-                Ask(T("O jogo não abriu", "The game did not open"), failure, "OK");
+                Ask(T("O jogo não abriu", "The game did not open"),
+                    T("Verificamos os arquivos e o jogo ainda não abriu. Reinicie o computador e tente jogar novamente.",
+                        "We checked the files and the game still could not open. Restart your computer and try playing again."),
+                    "OK");
             }
         }
 

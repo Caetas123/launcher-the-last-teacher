@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.11",
+    "published": "2026-12-14",
+    "portuguese": [
+      "O aviso de falha ao abrir o jogo agora explica o que tentar depois da verificação dos arquivos."
+    ],
+    "english": [
+      "The startup error explains what to try after the game files have been checked."
+    ]
+  },
+  {
     "version": "1.1.10",
     "published": "2026-12-13",
     "portuguese": [
@@ -123,18 +133,6 @@
     "english": [
       "The game and launcher now have their own versions and separate patch notes tabs.",
       "The header, settings, and update prompt were redesigned to match the game's pixel art."
-    ]
-  },
-  {
-    "version": "1.0.5",
-    "published": "2026-12-12",
-    "portuguese": [
-      "O instalador passou a exibir a versão do launcher.",
-      "A publicação passou a aguardar a confirmação do rascunho no GitHub."
-    ],
-    "english": [
-      "The installer started displaying the launcher version.",
-      "Publishing started waiting for GitHub to confirm the release draft."
     ]
   }
 ]
