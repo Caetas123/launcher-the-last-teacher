@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.14",
+    "published": "2026-12-14",
+    "portuguese": [
+      "O instalador para Windows agora é o único anexo da equipe na página da versão. As notas continuam aparecendo no launcher antes de atualizar."
+    ],
+    "english": [
+      "The Windows installer is now the only file the team attaches to the release. Patch notes still appear in the launcher before you update."
+    ]
+  },
+  {
     "version": "1.1.13",
     "published": "2026-12-14",
     "portuguese": [
@@ -119,18 +129,6 @@
     ],
     "english": [
       "The maintenance button now reads Verify and repair files."
-    ]
-  },
-  {
-    "version": "1.1.2",
-    "published": "2026-12-13",
-    "portuguese": [
-      "Quando há uma nova versão do jogo, Atualizar vira a ação principal e Jogar sem atualizar fica ao lado.",
-      "A manutenção manual fica nas configurações e o launcher oferece reparo se o jogo não conseguir abrir."
-    ],
-    "english": [
-      "When a new game version is available, Update becomes the primary action and Play without updating sits beside it.",
-      "Manual maintenance is in Settings, and the launcher offers repair if the game cannot open."
     ]
   }
 ]
