@@ -16,6 +16,7 @@ public sealed record Release(int Schema, string Channel, long Number, string Ent
     Patch[] History, GameFile[] Files, LauncherPatch[]? LauncherHistory = null)
 {
     public const int BlockSize = 4 * 1024 * 1024;
+    public const int MaxLauncherNotesBytes = 64 * 1024;
     public const string ManifestAsset = "game-win-x64.json";
     public const string GameExecutable = "The Last Teacher.exe";
 
@@ -107,10 +108,29 @@ public sealed record Release(int Schema, string Channel, long Number, string Ent
 
     public static void ValidateLauncherNotes(LauncherPatch[] patches)
     {
-        if (patches.Length > 12 || patches.Select(patch => patch.Version).Distinct().Count() != patches.Length
-            || patches.Any(patch => !IsVersion(patch.Version) || !DateTimeOffset.TryParse(patch.Published, out _)
-                || !ValidNotes(patch.Portuguese) || !ValidNotes(patch.English)))
+        if (patches.Length > 12
+            || patches.Any(patch => patch is null || patch.Version is null || !IsVersion(patch.Version)
+                || !DateTimeOffset.TryParse(patch.Published, out _) || patch.Portuguese is null || patch.English is null
+                || !ValidNotes(patch.Portuguese) || !ValidNotes(patch.English))
+            || patches.Select(patch => patch.Version).Distinct().Count() != patches.Length)
             throw new InvalidDataException("Invalid launcher release notes.");
+    }
+
+    public static LauncherPatch[] ReadLauncherNotes(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length > MaxLauncherNotesBytes)
+            throw new InvalidDataException("Launcher patch notes exceed their size limit.");
+        try
+        {
+            LauncherPatch[] patches = JsonSerializer.Deserialize<LauncherPatch[]>(bytes, SignedRelease.Json)
+                ?? throw new InvalidDataException("Launcher patch notes are missing.");
+            ValidateLauncherNotes(patches);
+            return patches;
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException("Invalid launcher patch notes.", error);
+        }
     }
 
     private static bool IsVersion(string value) =>

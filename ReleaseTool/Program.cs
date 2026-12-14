@@ -30,10 +30,10 @@ try
             break;
         case ["pack", string build, string output, string channel, string number, string commit,
                 string notes, string key, string previous, .. var display]:
-            if (display.Length is not (0 or 3))
-                throw new ArgumentException("Specify GAME_VERSION, GAME_CHANGED and LAUNCHER_NOTES together.");
+            if (display.Length is not (0 or 2 or 3))
+                throw new ArgumentException("Specify GAME_VERSION and GAME_CHANGED together. LAUNCHER_NOTES is optional.");
             Pack(build, output, channel, long.Parse(number, CultureInfo.InvariantCulture), commit, notes, key, previous,
-                display.Length == 3 ? display[0] : null, display.Length == 3 ? bool.Parse(display[1]) : null,
+                display.Length >= 2 ? display[0] : null, display.Length >= 2 ? bool.Parse(display[1]) : null,
                 display.Length == 3 ? display[2] : null);
             break;
         default:

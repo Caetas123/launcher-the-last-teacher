@@ -1,10 +1,14 @@
 """Render launcher art from the original game's arena and sprites using Pillow."""
+from argparse import ArgumentParser
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
-ROOT = Path(__file__).resolve().parents[2]
-ASSETS = ROOT / "Assets"
-DEST = ROOT / "launcher" / "Desktop" / "Media"
+parser = ArgumentParser(description=__doc__)
+parser.add_argument("game_root", type=Path, help="Local checkout of game-the-last-teacher")
+args = parser.parse_args()
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = args.game_root / "Assets"
+DEST = ROOT / "Desktop" / "Media"
 DEST.mkdir(parents=True, exist_ok=True)
 WIDTH, HEIGHT = 480, 290
 NEAREST = Image.Resampling.NEAREST

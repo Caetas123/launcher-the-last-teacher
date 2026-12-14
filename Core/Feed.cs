@@ -10,13 +10,14 @@ public interface IBlockSource
 
 public sealed class ReleaseFeed : IBlockSource, IDisposable
 {
-    public const string Repository = "https://github.com/Caetas123/TCC/releases/";
+    public const string Repository = "https://github.com/Caetas123/game-the-last-teacher/releases/";
+    private const string LegacyRepository = "https://github.com/Caetas123/TCC/releases/";
+    private const string LauncherRepository = "https://github.com/Caetas123/launcher-the-last-teacher/releases/";
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
         Timeout = Timeout.InfiniteTimeSpan
     };
-    private readonly Uri feed;
-    private readonly Uri downloads;
+    private Uri gameRepository;
     private readonly Uri? testOrigin;
 
     public ReleaseFeed(Uri? localTestServer = null)
@@ -24,14 +25,27 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
         if (localTestServer is not null && (!localTestServer.IsLoopback || localTestServer.Scheme != "http"))
             throw new ArgumentException("Only HTTP loopback may be used for local tests.");
         testOrigin = localTestServer;
-        feed = new Uri(localTestServer ?? new Uri(Repository), $"latest/download/{Release.ManifestAsset}");
-        downloads = new Uri(localTestServer ?? new Uri(Repository), "download/");
+        gameRepository = localTestServer ?? new Uri(Repository);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("TheLastTeacherLauncher/1.0");
     }
 
     public async Task<byte[]> ReadAsync(CancellationToken token)
     {
-        using HttpResponseMessage response = await OpenAsync(feed, 0, token);
+        using HttpResponseMessage response = await OpenGameAsync($"latest/download/{Release.ManifestAsset}", 0, token);
+        return await ReadBytesAsync(response, SignedRelease.MaxBytes, token);
+    }
+
+    public async Task<LauncherPatch[]> ReadLauncherNotesAsync(CancellationToken token)
+    {
+        if (testOrigin is not null)
+            return [];
+        using HttpResponseMessage response = await OpenAsync(new Uri(LauncherRepository + "latest/download/launcher-notes.json"), 0, token);
+        byte[] bytes = await ReadBytesAsync(response, Release.MaxLauncherNotesBytes, token);
+        return Release.ReadLauncherNotes(bytes);
+    }
+
+    private static async Task<byte[]> ReadBytesAsync(HttpResponseMessage response, int maximum, CancellationToken token)
+    {
         response.EnsureSuccessStatusCode();
         await using Stream source = await response.Content.ReadAsStreamAsync(token);
         using var output = new MemoryStream();
@@ -39,8 +53,8 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
         int count;
         while ((count = await source.ReadAsync(buffer, token)) > 0)
         {
-            if (output.Length + count > SignedRelease.MaxBytes)
-                throw new InvalidDataException("Manifest download exceeds its size limit.");
+            if (output.Length + count > maximum)
+                throw new InvalidDataException("Release metadata exceeds its size limit.");
             output.Write(buffer, 0, count);
         }
         return output.ToArray();
@@ -49,7 +63,7 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
     public async Task DownloadAsync(Release release, Block block, string path, Action<int> transferred,
         CancellationToken token)
     {
-        Uri uri = new(downloads, $"{release.Tag}/{block.Asset}");
+        string relative = $"download/{release.Tag}/{block.Asset}";
         for (int attempt = 0;; attempt++)
         {
             token.ThrowIfCancellationRequested();
@@ -57,7 +71,7 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(40));
-                await DownloadOnceAsync(uri, block.CompressedSize, path, transferred, timeout.Token);
+                await DownloadOnceAsync(relative, block.CompressedSize, path, transferred, timeout.Token);
                 return;
             }
             catch (Exception error) when (attempt < 2 && !token.IsCancellationRequested
@@ -68,7 +82,7 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
         }
     }
 
-    private async Task DownloadOnceAsync(Uri uri, int limit, string path, Action<int> transferred,
+    private async Task DownloadOnceAsync(string relative, int limit, string path, Action<int> transferred,
         CancellationToken token)
     {
         InstallPaths.NoLinks(path);
@@ -77,7 +91,7 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
             return;
         if (offset > limit)
             offset = 0;
-        using HttpResponseMessage response = await OpenAsync(uri, offset, token);
+        using HttpResponseMessage response = await OpenGameAsync(relative, offset, token);
         response.EnsureSuccessStatusCode();
         if (response.StatusCode == HttpStatusCode.PartialContent)
         {
@@ -107,6 +121,19 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
             throw new IOException("The download was interrupted.");
     }
 
+    private async Task<HttpResponseMessage> OpenGameAsync(string relative, long offset, CancellationToken token)
+    {
+        HttpResponseMessage response = await OpenAsync(new Uri(gameRepository, relative), offset, token);
+        if (response.StatusCode != HttpStatusCode.NotFound || testOrigin is not null || gameRepository.AbsoluteUri != Repository)
+            return response;
+        response.Dispose();
+        var legacy = new Uri(LegacyRepository);
+        response = await OpenAsync(new Uri(legacy, relative), offset, token);
+        if (response.IsSuccessStatusCode)
+            gameRepository = legacy;
+        return response;
+    }
+
     private async Task<HttpResponseMessage> OpenAsync(Uri uri, long offset, CancellationToken token)
     {
         for (int redirects = 0; redirects < 6; redirects++)
@@ -131,7 +158,10 @@ public sealed class ReleaseFeed : IBlockSource, IDisposable
     private bool Allowed(Uri uri) => testOrigin is not null
         ? uri.GetLeftPart(UriPartial.Authority) == testOrigin.GetLeftPart(UriPartial.Authority)
         : uri.Scheme == "https" && uri.IsDefaultPort && uri.UserInfo.Length == 0
-            && (uri.Host == "github.com" && uri.AbsolutePath.StartsWith("/Caetas123/TCC/releases/", StringComparison.Ordinal)
+            && (uri.Host == "github.com"
+                && (uri.AbsolutePath.StartsWith("/Caetas123/game-the-last-teacher/releases/", StringComparison.Ordinal)
+                    || uri.AbsolutePath.StartsWith("/Caetas123/launcher-the-last-teacher/releases/", StringComparison.Ordinal)
+                    || uri.AbsolutePath.StartsWith("/Caetas123/TCC/releases/", StringComparison.Ordinal))
                 || uri.Host is "release-assets.githubusercontent.com" or "objects.githubusercontent.com");
 
     public void Dispose() => http.Dispose();

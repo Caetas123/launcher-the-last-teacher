@@ -15,6 +15,7 @@ internal sealed class Profile
     public Preferences Settings { get; private set; }
     public GameInstallation Game => new(Settings.GamePath, publicKey, Channel);
     public string Cache => Path.Combine(config, "last-release.json");
+    public string LauncherNotesCache => Path.Combine(config, "launcher-notes.json");
     public bool IsEnglish => Settings.Language == "en";
 
     public Profile(string config, string channel)
