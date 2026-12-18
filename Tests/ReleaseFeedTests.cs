@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using LastTeacher;
@@ -38,6 +39,7 @@ internal static class ReleaseFeedTests
         await invalidRedirect;
 
         Console.WriteLine("PASS launcher notes follow published tags before an update, with no release attachment.");
+        await TestLauncherInstallerAsync(directory, server, feed, port, timeout.Token);
 
         string archiveTag = "game-stable-3-86f2d6ae520e";
         string game101Tag = "game-stable-49191078055-5092beea92f2";
@@ -84,6 +86,68 @@ internal static class ReleaseFeedTests
                 throw new InvalidOperationException("Wrong repair block from the separate archive.");
         }
         Console.WriteLine("PASS unavailable releases fall back to the archive using the signed block hash and size.");
+    }
+
+    private static async Task TestLauncherInstallerAsync(string directory, TcpListener server, ReleaseFeed feed,
+        int port, CancellationToken token)
+    {
+        const string installerName = "TheLastTeacher-Setup-win-x64.exe";
+        const string tag = "launcher-v1.1.22";
+        const string payload = "installer fixture";
+        const string downloadPath = $"/launcher/releases/download/{tag}/{installerName}";
+        Version version = new(1, 1, 22);
+        string url = $"http://127.0.0.1:{port}{downloadPath}";
+        string digest = "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
+
+        Task Metadata(string sha, string assetUrl, bool draft = false, bool prerelease = false) =>
+            RespondAsync(server, $"GET /launcher/api/tags/{tag}", "200 OK", "Content-Type: application/json\r\n",
+                JsonSerializer.Serialize(new
+                {
+                    tag_name = tag, draft, prerelease,
+                    assets = new[] { new { name = installerName, state = "uploaded", size = payload.Length,
+                        digest = sha, browser_download_url = assetUrl } }
+                }), token);
+
+        async Task ServeDownload(string data, string sha = "", string? redirect = null)
+        {
+            await Metadata(sha.Length == 0 ? digest : sha, url);
+            await RespondAsync(server, $"GET {downloadPath}", redirect is null ? "200 OK" : "302 Found",
+                redirect is null ? "" : $"Location: {redirect}\r\n", data, token);
+        }
+
+        string installer = Path.Combine(directory, "launcher-setup.exe");
+        long completed = 0;
+        Task good = ServeDownload(payload);
+        await feed.DownloadLauncherInstallerAsync(version, installer, (bytes, _) => completed = bytes, token);
+        await good;
+        if (await File.ReadAllTextAsync(installer, token) != payload || completed != payload.Length)
+            throw new InvalidOperationException("The verified installer or the progress count is incorrect.");
+        File.Delete(installer);
+
+        await RejectAsync(ServeDownload(new string('x', payload.Length)));
+        await RejectAsync(ServeDownload(payload[..^1]));
+        await RejectAsync(ServeDownload("", redirect: "https://example.invalid/installer.exe"));
+        await RejectAsync(Metadata(digest, "https://example.invalid/installer.exe"));
+        await RejectAsync(Metadata(digest, url, draft: true));
+        await RejectAsync(Metadata(digest, url, prerelease: true));
+        await RejectAsync(Metadata("", url));
+        Console.WriteLine("PASS launcher installer requires a public stable release and the correct size, digest and origin.");
+
+        async Task RejectAsync(Task serverTask)
+        {
+            try
+            {
+                await feed.DownloadLauncherInstallerAsync(version, installer, (_, _) => { }, token);
+            }
+            catch (InvalidDataException)
+            {
+                await serverTask;
+                if (!File.Exists(installer))
+                    return;
+                throw new InvalidOperationException("A rejected launcher installer was left on disk.");
+            }
+            throw new InvalidOperationException("An invalid launcher installer was accepted.");
+        }
     }
 
     private static async Task ServeReleaseAsync(TcpListener server, string tagVersion, string catalogVersion,

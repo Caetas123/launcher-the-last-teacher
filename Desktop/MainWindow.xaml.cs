@@ -58,6 +58,8 @@ public partial class MainWindow : Window
             LoadCachedLauncherNotes();
             RenderNotes();
             await CheckAsync();
+            if (!closing)
+                _ = CleanLauncherInstallerAsync();
             if (!direct || closing)
                 return;
 
@@ -141,6 +143,7 @@ public partial class MainWindow : Window
     private void SetLabels()
     {
         AppVersionLabel.Text = $"Launcher {LauncherVersion}";
+        SetLauncherUpdateLabel();
         SettingsButton.Content = T("Configurações", "Settings");
         MinimizeButton.ToolTip = T("Minimizar", "Minimize");
         CloseButton.ToolTip = T("Fechar", "Close");
@@ -176,6 +179,7 @@ public partial class MainWindow : Window
         bool busy = operation is not null;
         bool canUpdate = UpdateAvailable;
         SettingsButton.IsEnabled = !busy;
+        LauncherUpdateButton.IsEnabled = !busy;
         PlayButton.Visibility = current is null ? Visibility.Collapsed : Visibility.Visible;
         PlayButton.IsEnabled = !busy && current is not null;
         UpdateButton.Visibility = canUpdate ? Visibility.Visible : Visibility.Collapsed;
@@ -295,11 +299,15 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task RefreshLauncherNotesAsync(CancellationToken token)
+    private async Task RefreshLauncherReleaseAsync(CancellationToken token)
     {
+        launcherUpgrade = null;
         try
         {
-            LauncherPatch[] notes = await feed.ReadLauncherNotesAsync(token);
+            Version latest = await feed.ReadLatestLauncherVersionAsync(token);
+            if (latest > Version.Parse(LauncherVersion))
+                launcherUpgrade = latest;
+            LauncherPatch[] notes = await feed.ReadLauncherNotesAsync(latest, token);
             if (notes.Length == 0)
                 return;
             publishedLauncherNotes = notes;
@@ -337,7 +345,7 @@ public partial class MainWindow : Window
             TransferBar.IsIndeterminate = true;
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
             limit.CancelAfter(TimeSpan.FromSeconds(direct && !IsVisible ? 4 : 12));
-            Task launcherNotes = IsVisible ? RefreshLauncherNotesAsync(limit.Token) : Task.CompletedTask;
+            Task launcherNotes = IsVisible ? RefreshLauncherReleaseAsync(limit.Token) : Task.CompletedTask;
             try
             {
                 byte[] signed = await feed.ReadAsync(limit.Token);
@@ -452,7 +460,7 @@ public partial class MainWindow : Window
 
     private string Megabytes(long bytes) => (bytes / 1_000_000d).ToString("N1", CultureInfo.GetCultureInfo(profile.Settings.Language));
 
-    private async Task RunAsync(string message, Func<CancellationToken, Task> action)
+    private async Task RunAsync(string message, Func<CancellationToken, Task> action, Action<Exception>? showError = null)
     {
         if (operation is not null)
             return;
@@ -472,7 +480,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error)
         {
-            DisplayError(error);
+            (showError ?? DisplayError)(error);
             result = T("Operação interrompida.", "Operation interrupted.");
         }
         finally
