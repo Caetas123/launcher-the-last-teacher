@@ -11,8 +11,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace LastTeacher.Desktop;
@@ -29,8 +27,6 @@ public partial class MainWindow : Window
     private readonly LauncherPatch[] bundledLauncherNotes = ReadLauncherNotes();
     private LauncherPatch[] publishedLauncherNotes = [];
     private static readonly string LauncherVersion = Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
-    private readonly DispatcherTimer animation = new() { Interval = TimeSpan.FromMilliseconds(126) };
-    private readonly List<BitmapImage> frames = [];
     private InstalledGame? current;
     private Release? available;
     private byte[]? availableEnvelope;
@@ -39,7 +35,6 @@ public partial class MainWindow : Window
     private bool corrupted;
     private bool closing;
     private bool asking;
-    private int frame;
 
     internal MainWindow(Profile profile, ReleaseFeed feed, bool direct)
     {
@@ -48,11 +43,7 @@ public partial class MainWindow : Window
         this.direct = direct;
         InitializeComponent();
         StateChanged += (_, _) => RefreshMaximizeButton();
-        for (int index = 0; index < 14; index++)
-            frames.Add(new BitmapImage(new Uri($"pack://application:,,,/Media/combat-{index:00}.png")));
-        Combat.Source = frames[0];
-        animation.Tick += (_, _) => Combat.Source = frames[frame = (frame + 1) % frames.Count];
-        IsVisibleChanged += (_, _) => RefreshMotion();
+        InitializeTrailer();
     }
 
     internal async Task StartAsync()
@@ -166,7 +157,7 @@ public partial class MainWindow : Window
         PlayButton.MinWidth = 124;
         PlayButton.Width = UpdateButton.Width = showBothActions ? 228 : double.NaN;
         CancelButton.Content = T("Cancelar operação", "Cancel operation");
-        RefreshMotion();
+        RefreshTrailerControls();
     }
 
     private void RefreshMaximizeButton()
@@ -653,15 +644,6 @@ public partial class MainWindow : Window
         return (result, failure);
     }
 
-    private void RefreshMotion()
-    {
-        MotionButton.Content = profile.Settings.Motion ? T("Pausar cena", "Pause scene") : T("Animar cena", "Animate scene");
-        if (profile.Settings.Motion && IsVisible)
-            animation.Start();
-        else
-            animation.Stop();
-    }
-
     private int Ask(string title, string content, params string[] buttons) =>
         Ask(title, content, null, buttons);
 
@@ -792,7 +774,7 @@ public partial class MainWindow : Window
             if (picker.ShowDialog(dialog) == true)
                 folder.Text = picker.FolderName;
         };
-        var motion = new CheckBox { Content = T("Animar a cena de combate", "Animate the fight scene"),
+        var motion = new CheckBox { Content = T("Reproduzir o trailer automaticamente", "Play the trailer automatically"),
             IsChecked = profile.Settings.Motion };
         var save = new Button { Content = T("Salvar", "Save"), IsDefault = true,
             Style = (Style)FindResource("PrimaryButton"), MinWidth = 116, Margin = new Thickness(0, 0, 7, 0) };
@@ -878,20 +860,13 @@ public partial class MainWindow : Window
                 IProgress<TransferProgress> progress = Transfer();
                 await Task.Run(() => profile.Game.MoveToAsync(profile.At(newPath), progress, token), token);
             }
-            profile.Save(new Preferences(newPath, language.SelectedIndex == 1 ? "en" : "pt-BR", motion.IsChecked == true));
+            profile.Save(profile.Settings with { GamePath = newPath,
+                Language = language.SelectedIndex == 1 ? "en" : "pt-BR", Motion = motion.IsChecked == true });
+            RefreshTrailerControls();
+            UpdatePlayback();
             ReadInstalled();
             RenderNotes();
         });
-    }
-
-    private void MotionClicked(object sender, RoutedEventArgs args)
-    {
-        try
-        {
-            profile.Save(profile.Settings with { Motion = !profile.Settings.Motion });
-            RefreshMotion();
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { DisplayError(error); }
     }
 
     private void MinimizeClicked(object sender, RoutedEventArgs args) => SystemCommands.MinimizeWindow(this);
@@ -917,10 +892,6 @@ public partial class MainWindow : Window
             closing = true;
             operation.Cancel();
             args.Cancel = true;
-        }
-        else
-        {
-            animation.Stop();
         }
         base.OnClosing(args);
     }
