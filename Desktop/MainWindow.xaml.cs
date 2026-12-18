@@ -513,7 +513,8 @@ public partial class MainWindow : Window
             _ => T("Feche e abra este aplicativo novamente. Depois, tente repetir a operação.",
                 "Close and reopen this app, then try again.")
         };
-        Ask(T("Verifique a instalação", "Check the installation"), detail, "OK");
+        var report = NewSupportReport("launcher", "LAUNCHER_OPERATION_ERROR", error.HResult);
+        ShowReportableError(T("Verifique a instalação", "Check the installation"), detail, report);
     }
 
     private static bool GameRunning()
@@ -564,11 +565,16 @@ public partial class MainWindow : Window
             result = retry.Result;
             if (retry.Failure is { } failure && !closing && current is { } installed)
             {
-                Ask(T("O jogo não abriu", "The game did not open"),
-                    T("Verificamos os arquivos e o jogo ainda não abriu. Reinicie o computador e tente jogar novamente. Se o problema continuar, copie os detalhes e envie à equipe do jogo.",
-                        "We checked the files and the game still could not open. Restart your computer and try again. If the problem continues, copy the details and send them to the game team."),
-                    FormatStartupReport(installed.Release.GameVersion, failure),
-                    [T("Copiar detalhes do erro", "Copy error details"), "OK"]);
+                string code = failure.Kind switch
+                {
+                    StartupFailureKind.GameExited => "GAME_EXITED",
+                    StartupFailureKind.Windows => "WINDOWS_START_ERROR",
+                    _ => "GAME_START_ERROR"
+                };
+                ShowReportableError(T("O jogo não abriu", "The game did not open"),
+                    T("Verificamos os arquivos e o jogo ainda não abriu. Reinicie o computador e tente jogar novamente.",
+                        "We checked the files and the game still could not open. Restart your computer and try again."),
+                    NewSupportReport("game", code, failure.Code, installed.Release.GameVersion));
             }
         }
 
@@ -576,23 +582,21 @@ public partial class MainWindow : Window
             Close();
     }
 
-    private string FormatStartupReport(string gameVersion, StartupFailure failure)
+    private SupportReport NewSupportReport(string component, string code, int? nativeCode = null,
+        string? gameVersion = null) =>
+        new(Guid.NewGuid(), component, profile.IsEnglish ? "en" : "pt-br", code,
+            nativeCode is { } value ? $"0x{value:X8}" : null, gameVersion ?? current?.Release.GameVersion, LauncherVersion);
+
+    private void ShowReportableError(string title, string body, SupportReport report)
     {
-        (string code, string summary) = failure.Kind switch
-        {
-            StartupFailureKind.GameExited => ("GAME_EXITED",
-                T("O jogo fechou antes de abrir a janela.", "The game closed before opening its window.")),
-            StartupFailureKind.Windows => ("WINDOWS_START_ERROR",
-                T("O Windows não conseguiu iniciar o jogo.", "Windows could not start the game.")),
-            _ => ("GAME_START_ERROR",
-                T("Falha ao iniciar o jogo.", "The game could not start."))
-        };
-        return string.Join(Environment.NewLine,
-            T("The Last Teacher — Falha ao abrir o jogo", "The Last Teacher — Game startup failure"),
-            T($"Versão do jogo: {gameVersion}", $"Game version: {gameVersion}"),
-            T($"Versão do launcher: {LauncherVersion}", $"Launcher version: {LauncherVersion}"),
-            T($"Falha: {summary}", $"Failure: {summary}"),
-            T($"Código: {code} (0x{failure.Code:X8})", $"Code: {code} (0x{failure.Code:X8})"));
+        string details = string.Join(Environment.NewLine, "The Last Teacher", title,
+            T($"Versão do jogo: {report.GameVersion ?? "—"}", $"Game version: {report.GameVersion ?? "—"}"),
+            T($"Versão do launcher: {report.LauncherVersion}", $"Launcher version: {report.LauncherVersion}"),
+            T($"Código: {report.Code} {report.NativeCode}", $"Code: {report.Code} {report.NativeCode}"));
+        string consent = T("Se quiser, envie o código do erro e as versões para a equipe.",
+            "You can send the error code and version numbers to the team.");
+        Ask(title, body + "\n\n" + consent, details,
+            [T("Copiar detalhes do erro", "Copy error details"), T("Enviar à equipe", "Send to the team"), "OK"], report);
     }
 
     private async Task<(PlayResult Result, StartupFailure? Failure)> TryPlayAsync(bool verifyInstallation)
@@ -615,11 +619,14 @@ public partial class MainWindow : Window
             token.ThrowIfCancellationRequested();
             try
             {
-                using Process game = Process.Start(new ProcessStartInfo(installed.Executable)
+                var start = new ProcessStartInfo(installed.Executable)
                 {
                     WorkingDirectory = installed.Directory,
                     UseShellExecute = false
-                }) ?? throw new IOException("The game process failed to start.");
+                };
+                start.Environment["TLT_LAUNCHER_VERSION"] = LauncherVersion;
+                start.Environment["TLT_GAME_VERSION"] = installed.Release.GameVersion;
+                using Process game = Process.Start(start) ?? throw new IOException("The game process failed to start.");
 
                 var startup = Stopwatch.StartNew();
                 string title = Path.GetFileNameWithoutExtension(Release.GameExecutable);
@@ -655,12 +662,12 @@ public partial class MainWindow : Window
     private int Ask(string title, string content, params string[] buttons) =>
         Ask(title, content, null, buttons);
 
-    private int Ask(string title, string content, string? report, string[] buttons)
+    private int Ask(string title, string content, string? report, string[] buttons, SupportReport? diagnostic = null)
     {
         bool canCopy = report is not null;
         PixelDialog dialog = NewDialog(title, buttons.Length == 3 ? 760 : canCopy ? 570 : 485);
         StackPanel panel = dialog.DialogBody;
-        if (buttons.Length == 3)
+        if (buttons.Length == 3 && diagnostic is null)
         {
             var icon = new System.Windows.Shapes.Path
             {
@@ -679,6 +686,7 @@ public partial class MainWindow : Window
             Foreground = (Brush)FindResource("MutedInk"), Margin = new Thickness(0, 11, 0, 18)
         });
         var actions = new UniformGrid { Columns = buttons.Length, HorizontalAlignment = HorizontalAlignment.Center };
+        using var sendCancellation = new CancellationTokenSource();
         TextBlock? feedback = canCopy ? new TextBlock
         {
             Style = (Style)FindResource("SmallText"),
@@ -695,19 +703,36 @@ public partial class MainWindow : Window
         {
             int result = i;
             bool copyButton = canCopy && i == 0;
-            bool primary = canCopy ? !copyButton : i == 0;
+            bool sendButton = diagnostic is not null && i == 1;
+            bool primary = canCopy ? diagnostic is not null ? sendButton : !copyButton : i == 0;
             var button = new Button
             {
                 Content = new TextBlock { Text = buttons[i], TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
                 Style = (Style)FindResource(primary ? "PrimaryButton" : "QuietButton"),
-                IsDefault = primary, IsCancel = buttons.Length > 1 && i == buttons.Length - 1,
+                IsDefault = primary && !sendButton, IsCancel = buttons.Length > 1 && i == buttons.Length - 1,
                 Margin = new Thickness(4, 3, 4, 0),
-                Width = canCopy ? 244 : buttons.Length == 3 ? 224 : 147, MinHeight = 50,
+                Width = diagnostic is not null ? 224 : canCopy ? 244 : buttons.Length == 3 ? 224 : 147, MinHeight = 50,
                 Padding = new Thickness(8)
             };
             System.Windows.Automation.AutomationProperties.SetName(button, buttons[i]);
             if (copyButton && report is not null && feedback is not null)
                 button.Click += (_, _) => CopyStartupReport(report, feedback);
+            else if (sendButton && diagnostic is not null && feedback is not null)
+                button.Click += async (_, _) =>
+                {
+                    button.IsEnabled = false;
+                    feedback.Visibility = Visibility.Visible;
+                    feedback.TextWrapping = TextWrapping.Wrap;
+                    feedback.Text = T("Enviando…", "Sending…");
+                    bool sent = await diagnostic.SendAsync(sendCancellation.Token);
+                    if (sendCancellation.IsCancellationRequested)
+                        return;
+                    feedback.Text = sent
+                        ? T($"Erro enviado. Protocolo: {diagnostic.EventId}", $"Report sent. Reference: {diagnostic.EventId}")
+                        : T("Não foi possível enviar. Tente novamente ou copie os detalhes.",
+                            "We could not send the report. Try again or copy the details.");
+                    button.IsEnabled = !sent;
+                };
             else
                 button.Click += (_, _) => { choice = result; dialog.DialogResult = true; };
             actions.Children.Add(button);
@@ -717,7 +742,7 @@ public partial class MainWindow : Window
             panel.Children.Add(feedback);
         asking = true;
         try { dialog.ShowDialog(); }
-        finally { asking = false; }
+        finally { sendCancellation.Cancel(); asking = false; }
         return choice;
     }
 

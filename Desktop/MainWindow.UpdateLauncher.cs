@@ -62,10 +62,10 @@ public partial class MainWindow
         {
             profile.Log(error);
             if (!closing)
-                Ask(T("Não foi possível atualizar o launcher", "The launcher could not be updated"),
+                ShowReportableError(T("Não foi possível atualizar o launcher", "The launcher could not be updated"),
                     T("O instalador não pôde ser baixado, verificado ou aberto. Confira a conexão e tente novamente.",
                       "The installer could not be downloaded, verified or opened. Check your connection and try again."),
-                    "OK");
+                    NewSupportReport("launcher", "LAUNCHER_UPDATE_ERROR", error.HResult));
         });
         if (installerStarted && !closing)
             Close();

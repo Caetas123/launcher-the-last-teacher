@@ -21,6 +21,8 @@ try
     }
     else
     {
+        Release.ReadLauncherNotes(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "launcher-notes.json")));
+        Console.WriteLine("PASS embedded launcher notes can load at startup.");
         await ReleaseFeedTests.RunAsync(temp);
 
         using RSA signing = RSA.Create(2048);
