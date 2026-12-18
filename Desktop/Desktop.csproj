@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
     <Resource Include="Media/*.png" />
+    <Content Include="Media/trailer.mp4" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Media/Fonts/PressStart2P-Regular.ttf" />
     <Content Include="Media/Fonts/OFL.txt" Link="Licenses/Press-Start-2P.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

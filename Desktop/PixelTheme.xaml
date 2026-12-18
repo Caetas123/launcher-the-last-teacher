@@ -52,9 +52,13 @@
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Frame" Property="BorderBrush" Value="#B5EAF7"/>
             </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsKeyboardFocused" Value="True"/>
+                <Condition Property="FocusVisualStyle" Value="{x:Null}"/>
+              </MultiTrigger.Conditions>
               <Setter TargetName="Frame" Property="BorderBrush" Value="White"/>
-            </Trigger>
+            </MultiTrigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="Bevel" Property="BorderThickness" Value="2,4,2,2"/>
             </Trigger>
@@ -74,6 +78,22 @@
   <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="#141F31"/>
     <Setter Property="BorderBrush" Value="{StaticResource Edge}"/>
+  </Style>
+  <Style x:Key="TrailerButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+    <Setter Property="FocusVisualStyle">
+      <Setter.Value>
+        <Style TargetType="Control">
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="Control">
+                <Rectangle Margin="4" Stroke="{StaticResource Ink}" StrokeThickness="1"
+                           StrokeDashArray="2,2" SnapsToDevicePixels="True"/>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Style>
+      </Setter.Value>
+    </Setter>
   </Style>
   <Style x:Key="ChromeButton" TargetType="Button" BasedOn="{StaticResource QuietButton}">
     <Setter Property="Width" Value="36"/>
