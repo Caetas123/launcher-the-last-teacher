@@ -63,6 +63,8 @@ en.InvalidFolder=Choose a local game folder outside the launcher's installation 
 ptbr.InvalidFolder=Escolha uma pasta local para o jogo fora da pasta de instalação do launcher.
 en.GameLocation=Game folder:
 ptbr.GameLocation=Pasta do jogo:
+en.LauncherStillRunning=Close The Last Teacher Launcher, then open it again and retry the update.
+ptbr.LauncherStillRunning=Feche o launcher do The Last Teacher, abra novamente e tente atualizar.
 
 [Tasks]
 Name: "startmenu"; Description: "{cm:StartMenu}"
@@ -79,6 +81,7 @@ Name: "{userdesktop}\{cm:Play}"; Filename: "{app}\{#ExeName}"; Parameters: "--di
 
 [Run]
 Filename: "{app}\{#ExeName}"; Description: "{cm:OpenLauncher}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#ExeName}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent; Check: IsLauncherUpdate
 
 [UninstallDelete]
 Type: files; Name: "{app}\initial-settings.txt"
@@ -86,6 +89,39 @@ Type: files; Name: "{app}\initial-settings.txt"
 [Code]
 var
   GamePage: TInputDirWizardPage;
+
+function OpenLauncherProcess(DesiredAccess: Cardinal; InheritHandle: Boolean; ProcessId: Cardinal): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForLauncherExit(ProcessHandle: THandle; Milliseconds: Cardinal): Cardinal;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseLauncherHandle(ProcessHandle: THandle): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function LauncherUpdateProcessId(): Integer;
+begin
+  Result := StrToIntDef(ExpandConstant('{param:TLTUPDATE|0}'), 0);
+end;
+
+function IsLauncherUpdate(): Boolean;
+begin
+  Result := LauncherUpdateProcessId() > 0;
+end;
+
+function InitializeSetup(): Boolean;
+var
+  ProcessHandle: THandle;
+begin
+  Result := True;
+  if not IsLauncherUpdate() then exit;
+  ProcessHandle := OpenLauncherProcess($00100000, False, LauncherUpdateProcessId());
+  if ProcessHandle = 0 then exit;
+  try
+    Result := WaitForLauncherExit(ProcessHandle, 15000) = 0;
+  finally
+    CloseLauncherHandle(ProcessHandle);
+  end;
+  if not Result then MsgBox(CustomMessage('LauncherStillRunning'), mbError, MB_OK);
+end;
 
 procedure InitializeWizard();
 var
@@ -100,12 +136,17 @@ begin
   GamePage.Values[0] := GamePath;
 end;
 
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = GamePage.ID) and IsLauncherUpdate();
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   GamePath, LauncherPath: string;
 begin
   Result := True;
-  if CurPageID <> GamePage.ID then exit;
+  if (CurPageID <> GamePage.ID) or IsLauncherUpdate() then exit;
   GamePath := AddBackslash(GamePage.Values[0]);
   LauncherPath := AddBackslash(WizardDirValue);
   if (Length(GamePath) < 3) or (Copy(GamePath, 2, 2) <> ':\') or
@@ -129,7 +170,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Settings: TArrayOfString;
 begin
-  if CurStep <> ssPostInstall then exit;
+  if (CurStep <> ssPostInstall) or IsLauncherUpdate() then exit;
   SetArrayLength(Settings, 2);
   Settings[0] := GamePage.Values[0];
   if ActiveLanguage = 'ptbr' then Settings[1] := 'pt-BR' else Settings[1] := 'en';
