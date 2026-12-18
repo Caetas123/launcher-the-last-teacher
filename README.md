@@ -12,7 +12,7 @@ O projeto Unity e os arquivos baixados pelo launcher são publicados em [game-th
 
 - Execute `dotnet run --project Tests -c Release` para testar instalação, atualizações incrementais e reparo.
 - Execute `pwsh -File scripts/build-installer.ps1` com o SDK .NET 10 e o Inno Setup 6 para gerar o instalador.
-- Para regenerar a cena de combate da interface, execute `python scripts/make_combat.py CAMINHO_DO_REPOSITORIO_DO_JOGO` com Pillow.
+- O trailer fica em [Desktop/Media/trailer.mp4](Desktop/Media/trailer.mp4) e acompanha o instalador. Ao trocá-lo, use MP4 com vídeo H.264 e áudio AAC e atualize [a capa](Desktop/Media/trailer-poster.png) com um quadro do vídeo. Ela aparece quando a reprodução automática está desativada ou o Windows não consegue reproduzir o vídeo.
 
 `Desktop` contém a interface Windows. `Core` verifica o manifesto assinado do jogo e instala somente os blocos que faltam. `ReleaseTool` mantém o empacotamento e a verificação usados pela publicação do jogo. A chave de assinatura fica no repositório do jogo.
 

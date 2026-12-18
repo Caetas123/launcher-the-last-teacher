@@ -5,7 +5,7 @@ using System.Text;
 
 namespace LastTeacher.Desktop;
 
-internal sealed record Preferences(string GamePath, string Language, bool Motion);
+internal sealed record Preferences(string GamePath, string Language, bool Motion, bool TrailerMuted = false);
 
 internal sealed class Profile
 {
