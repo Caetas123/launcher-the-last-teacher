@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
@@ -14,6 +15,8 @@ internal static class Program
             "TheLastTeacher", "Launcher");
         Uri? localFeed = null;
         string channel = "stable";
+        bool english = !System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("pt",
+            StringComparison.OrdinalIgnoreCase);
 #if TLT_LOCAL_TEST
         string? localTestRoot = Environment.GetEnvironmentVariable("TLT_TEST_PROFILE");
         if (!string.IsNullOrWhiteSpace(localTestRoot))
@@ -38,6 +41,7 @@ internal static class Program
                 Source = new Uri("pack://application:,,,/PixelTheme.xaml")
             });
             var profile = new Profile(config, channel);
+            english = profile.IsEnglish;
             using var feed = new ReleaseFeed(localFeed);
             var window = new MainWindow(profile, feed, args.Contains("--direct", StringComparer.Ordinal));
             app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -55,7 +59,21 @@ internal static class Program
         }
         catch (Exception error)
         {
-            MessageBox.Show(error.Message, "The Last Teacher Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            string details = english
+                ? "The launcher could not open. Would you like to send the error code and launcher version to the team?"
+                : "O launcher não conseguiu abrir. Quer enviar o código do erro e a versão do launcher à equipe?";
+            if (MessageBox.Show(details, "The Last Teacher", MessageBoxButton.YesNo, MessageBoxImage.Error,
+                    MessageBoxResult.No) == MessageBoxResult.Yes)
+            {
+                var report = new SupportReport(Guid.NewGuid(), "launcher", english ? "en" : "pt-br",
+                    "LAUNCHER_STARTUP_ERROR", $"0x{error.HResult:X8}", null,
+                    Assembly.GetExecutingAssembly().GetName().Version!.ToString(3));
+                bool sent = report.SendAsync(CancellationToken.None).GetAwaiter().GetResult();
+                MessageBox.Show(sent
+                    ? english ? $"Report sent: {report.EventId}" : $"Erro enviado: {report.EventId}"
+                    : english ? "We could not send the report." : "Não foi possível enviar o erro.",
+                    "The Last Teacher", MessageBoxButton.OK);
+            }
             return 1;
         }
         finally
