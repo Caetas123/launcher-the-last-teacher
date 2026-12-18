@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.1.22",
+    "published": "2026-12-18",
+    "portuguese": [
+      "Quando o launcher falha ou o jogo não consegue abrir, você pode enviar o código do erro e as versões à equipe pelo próprio aviso.",
+      "Você também pode copiar os detalhes para incluir em um relato no site."
+    ],
+    "english": [
+      "When the launcher fails or the game cannot open, you can send the error code and version numbers to the team from the error dialog.",
+      "You can also copy the details to include in a report on the website."
+    ]
+  },
+  {
     "version": "1.1.21",
     "published": "2026-12-18",
     "portuguese": [
@@ -111,18 +123,6 @@
     ],
     "english": [
       "The startup error explains what to try after the game files have been checked."
-    ]
-  },
-  {
-    "version": "1.1.10",
-    "published": "2026-12-13",
-    "portuguese": [
-      "Os botões Atualizar e Jogar sem atualizar agora têm o mesmo tamanho.",
-      "Ao abrir o launcher novamente, a janela existente volta para a frente."
-    ],
-    "english": [
-      "The Update and Play without updating buttons are now the same size.",
-      "Opening the launcher again brings its existing window to the foreground."
     ]
   }
 ]

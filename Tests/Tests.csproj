@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj" />
+    <Content Include="../patch-notes/launcher.json" Link="launcher-notes.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
