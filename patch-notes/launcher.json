@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.1.23",
+    "published": "2026-12-19",
+    "portuguese": [
+      "O trailer da tela inicial ganhou uma nova mixagem, com trilha épica e impactos de pouso mais graves. O pouso do Jamanta tem o impacto mais forte."
+    ],
+    "english": [
+      "The home screen trailer has a new audio mix with an epic score and deeper landing impacts. Jamanta's landing has the strongest impact."
+    ]
+  },
+  {
     "version": "1.1.22",
     "published": "2026-12-18",
     "portuguese": [
@@ -113,16 +123,6 @@
     ],
     "english": [
       "If the game still does not open, use Copy error details to share a report with the game team."
-    ]
-  },
-  {
-    "version": "1.1.11",
-    "published": "2026-12-14",
-    "portuguese": [
-      "O aviso de falha ao abrir o jogo agora explica o que tentar depois da verificação dos arquivos."
-    ],
-    "english": [
-      "The startup error explains what to try after the game files have been checked."
     ]
   }
 ]
